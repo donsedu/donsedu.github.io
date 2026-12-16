@@ -41,6 +41,8 @@
        manipulation 只擋雙擊縮放，雙指縮放仍然可用（不犧牲無障礙）。 */
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
+    /* ★ 平板在畫布上拖曳時不要觸發整頁回彈／下拉重新整理 */
+    overscroll-behavior: none;
   }
   /* 加到主畫面（standalone）＋ viewport-fit=cover 時，內容會延伸到狀態列與
      Home 指示條底下，所以要補 safe-area，否則頂部列會被蓋住。 */
@@ -69,6 +71,24 @@
   .s-won { color: var(--ok); }
   .s-run { color: var(--accent-2); }
   .s-bad { color: #ff8f8f; }
+
+  /* ── 過關慶祝（撒紙花）──
+     為什麼用 DOM 疊層而不是畫進 canvas：canvas 每次 draw() 是整張重畫，
+     要畫粒子就得讓 renderer 養動畫狀態；CSS keyframes 一樣的效果，renderer 不用動。 */
+  #stage { position: relative; }
+  #celebrate { position: absolute; inset: 0; pointer-events: none; overflow: hidden; display: none; }
+  #celebrate.on { display: block; }
+  #celebrate span {
+    position: absolute; top: 46%; opacity: 0;
+    animation: confetti 1.3s ease-out forwards;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+  }
+  @keyframes confetti {
+    0%   { opacity: 0; transform: translateY(0) scale(.6) rotate(-8deg); }
+    18%  { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-150px) scale(1.15) rotate(18deg); }
+  }
+  #topbar button.ctl { flex: 0 0 auto; min-height: 44px; padding: 8px 12px; font-size: 13px; }
 
   /* ── 右：資訊 + 編輯器 ── */
   #side {
@@ -189,10 +209,11 @@
   button.ed-btn {
     font: inherit; font-size: 12px; background: #24303f; color: var(--text);
     border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
-    min-width: 30px; min-height: 30px; padding: 0 6px;
+    /* ★ 觸控熱區 ≥ 36px：孩子手指比成人粗，30px 常常按到隔壁的按鈕 */
+    min-width: 36px; min-height: 36px; padding: 0 6px;
   }
   button.ed-btn:hover { background: #2f4054; }
-  button.ed-btn.ed-step { min-width: 34px; min-height: 34px; font-size: 15px; font-weight: 700; }
+  button.ed-btn.ed-step { min-width: 40px; min-height: 40px; font-size: 15px; font-weight: 700; }
   button.ed-btn.ed-danger:hover { background: #5a2a20; border-color: var(--danger); }
   button.ed-btn.ed-enter { padding: 0 10px; }
 
@@ -200,6 +221,14 @@
   .ed-hintline-warn { color: #ffcf7a; }
 
   .kbd { font-size: 11px; color: var(--muted); line-height: 1.7; }
+  /* ★ 平板／手機：鍵盤快捷鍵說明對觸控沒意義（而且會佔一行），
+     換成一句觸控操作提示。@media (hover: none) 才是「真的沒有滑鼠」的判準，
+     用寬度判斷會誤判（iPad 橫向 1366px 比很多電腦寬）。 */
+  .touchtip { display: none; font-size: 11.5px; color: var(--muted); line-height: 1.7; }
+  @media (hover: none) and (pointer: coarse) {
+    .kbd { display: none; }
+    .touchtip { display: block; }
+  }
 
   /* ★ 上下堆疊的時機：螢幕窄 **或** 直向。
      iPad 直向是 1024px 寬，不會觸發「窄」的條件，但並排的話畫布只分到
@@ -224,13 +253,18 @@
     <div id="left">
       <div id="topbar">
         <select id="level" aria-label="選擇關卡"></select>
+        <button class="ctl ghost" id="soundbtn" type="button" aria-pressed="true">🔊 音效</button>
         <div id="status"></div>
       </div>
       <div id="stage">
         <canvas id="board"></canvas>
+        <div id="celebrate" aria-hidden="true"></div>
       </div>
       <div class="kbd">
         按鍵：<b>空白</b> 執行／停止　<b>N</b> 單步　<b>R</b> 回到起點　<b>←→</b> 換關卡
+      </div>
+      <div class="touchtip">
+        手指操作：點下面想要的積木就能加入；積木後面的 <b>↑ ↓</b> 可以調順序
       </div>
     </div>
 
@@ -262,8 +296,8 @@
 
   <script>
 /* 邏輯機器人 — 單檔建置版（自動產生，請勿直接編輯）
-   來源：js/world.js, js/engine.js, js/program.js, js/levels.js, js/render.js, js/concepts.js, js/analytics.js, js/editor.js, js/main.js
-   建置：2026-09-17T01:31:34.884Z
+   來源：js/world.js, js/engine.js, js/program.js, js/levels.js, js/render.js, js/concepts.js, js/analytics.js, js/robot-art.js, js/progress.js, js/sound.js, js/editor.js, js/main.js
+   建置：2026-12-16T10:02:42.452Z
 */
 (function () {
 'use strict';
@@ -1848,6 +1882,14 @@ class Renderer {
     this.layout = null;
     this.dpr = 1;
     this.scale = 1;   // ★ 依可用空間等比縮放的比例（1 = 原始大小）
+    // ★ 角色圖（HTMLImageElement）。沒有就是 null → 退回積木人。
+    //   Node 測試與圖還沒載完的情況都走備援，不能讓 drawRobot 炸掉。
+    this.robotImage = options.robotImage ?? null;
+  }
+
+  /** 換角色圖（傳 HTMLImageElement；傳 null 回到積木人） */
+  setRobotImage(img) {
+    this.robotImage = img ?? null;
   }
 
   /** 依世界大小算出畫布該有多大（原始大小，不含縮放） */
@@ -1979,8 +2021,92 @@ class Renderer {
     ctx.stroke();
   }
 
-  /** 機器人：站在柱頂上的一顆小方塊 + 面向箭頭 */
+  /**
+   * 機器人：有角色圖就畫圖（drawRobotSprite），沒有就退回積木人（drawRobotBlock）。
+   * 為什麼要留備援：Node 單元測試沒有 Image／Canvas 圖，圖還沒 decode 完的那一幀也是。
+   */
   drawRobot(world) {
+    if (this.robotImage && this.robotImage.naturalWidth) {
+      this.drawRobotSprite(world);
+      return;
+    }
+    this.drawRobotBlock(world);
+  }
+
+  /**
+   * ★ 角色圖版（M6）：畫在機器人站的那根柱子頂上。
+   *
+   * 三個決定：
+   *   1. 尺寸固定跟格寬成正比（tileW * 0.92），不隨關卡大小變 → 每關角色一樣大
+   *   2. 圖的「底部」對齊柱頂中心略下方（tileH * 0.16）→ 看起來是踩在格子上，不是浮著
+   *   3. 左右翻轉依「等角投影後的螢幕方向」決定，不是依 world.facing 的數字
+   *      （facing 0 與 1 在畫面上都朝右，數字本身看不出左右）
+   */
+  drawRobotSprite(world) {
+    const ctx = this.ctx;
+    const m = this.metrics;
+    const tile = world.tiles[world.x][world.y];
+    const base = columnPolygons(world.x, world.y, tile.h, this.origin, m).center;
+    const img = this.robotImage;
+
+    const size = m.tileW * 0.92;
+    const feetY = base.sy + m.tileH * 0.16;
+    const x = base.sx - size / 2;
+    const y = feetY - size;
+
+    ctx.save();
+
+    // 落地陰影（先畫在角色下面）
+    ctx.globalAlpha = 0.22;
+    ctx.beginPath();
+    ctx.ellipse(base.sx, feetY - m.tileH * 0.05, size * 0.28, m.tileH * 0.2, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#000';
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    const dir = screenDelta(world.facing, m);
+    if (dir.dx < 0) {                    // 朝左 → 水平翻轉
+      ctx.translate(base.sx, 0);
+      ctx.scale(-1, 1);
+      ctx.translate(-base.sx, 0);
+    }
+    ctx.drawImage(img, x, y, size, size);
+    ctx.restore();
+
+    this.drawFacingMarker(world, base);
+  }
+
+  /**
+   * 面向箭頭：畫在機器人前面那格的地板上。
+   *
+   * 為什麼不沿用積木人身上那支箭頭：角色圖是正面照，左右翻轉看不出方向差異，
+   * 孩子要知道「它現在朝哪邊」只能靠地上這支。畫在地板還有一個好處——
+   * 不會蓋住角色的臉。
+   */
+  drawFacingMarker(world, base) {
+    const ctx = this.ctx;
+    const m = this.metrics;
+    const dir = screenDelta(world.facing, m);
+    const len = Math.hypot(dir.dx, dir.dy) || 1;
+    const ux = dir.dx / len;
+    const uy = dir.dy / len;
+    const ax = base.sx + ux * (m.tileW * 0.5);
+    const ay = base.sy + uy * (m.tileH * 0.5);
+
+    ctx.save();
+    ctx.globalAlpha = 0.92;
+    ctx.beginPath();
+    ctx.moveTo(ax + ux * 8, ay + uy * 8);
+    ctx.lineTo(ax - ux * 4 - uy * 5.5, ay - uy * 4 + ux * 5.5);
+    ctx.lineTo(ax - ux * 4 + uy * 5.5, ay - uy * 4 - ux * 5.5);
+    ctx.closePath();
+    ctx.fillStyle = this.theme.robotAccent;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** 積木人（原版備援畫法） */
+  drawRobotBlock(world) {
     const ctx = this.ctx;
     const t = this.theme;
     const m = this.metrics;
@@ -2367,6 +2493,261 @@ function statsInit() {
 
   // 保險：玩超過 3 分鐘就送一次，避免長時間遊玩中途當機而全失
   setInterval(statsFlush, 180000);
+}
+
+
+// ══════════ js/robot-art.js ══════════
+/**
+ * robot-art.js — 角色圖（自動產生，不要手改）
+ *
+ * 來源：教材/角色生成/去背/03-robot-cute.webp
+ * 版本：機器人（完整）
+ * 產生：python3 scripts/make-robot-art.py 03-robot-cute
+ *
+ * 為什麼是 base64 而不是外部圖檔：單檔版要雙擊就能玩、PWA 要離線可用。
+ */
+const ROBOT_ART = {
+  id: "03-robot-cute",
+  label: "機器人（完整）",
+  mime: 'image/webp',
+  bytes: 14374,
+  dataUri: 'data:image/webp;base64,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',
+};
+
+
+// ══════════ js/progress.js ══════════
+/**
+ * progress.js — 學生進度保存（localStorage）
+ *
+ * 為什麼要有：
+ *   課堂上孩子隔週續上、平板輪流用、回家想再玩 —— 關掉分頁以前什麼都不記。
+ *
+ * 存什麼（key: rp_progress_v1）：
+ *   levels[<關卡 id>] = { medal, instructions, steps, at }
+ *   lastLevel = 上次玩到的關卡索引
+ *
+ * 三個原則：
+ *   1. 沒有 localStorage（無痕、Node 測試、file:// 某些情況）→ 安靜退回空進度，不能讓遊戲壞掉
+ *   2. 獎牌只升級不降級（拿了金牌後用 20 個積木再過一次，還是金牌）
+ *   3. 解析壞掉一律當作沒有進度（不要 throw，孩子看不懂錯誤）
+ */
+
+const PROGRESS_KEY = 'rp_progress_v1';
+
+const MEDAL_RANK = Object.freeze({ bronze: 1, silver: 2, gold: 3 });
+
+function store() {
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage) return localStorage;
+  } catch { /* 有些瀏覽器在無痕模式連存取 localStorage 都會丟例外 */ }
+  return null;
+}
+
+function emptyProgress() {
+  return { levels: {}, lastLevel: 0 };
+}
+
+function readProgress() {
+  const s = store();
+  if (!s) return emptyProgress();
+  try {
+    const raw = s.getItem(PROGRESS_KEY);
+    if (!raw) return emptyProgress();
+    const p = JSON.parse(raw);
+    const levels = (p && p.levels && typeof p.levels === 'object') ? p.levels : {};
+    const last = Number.isInteger(p && p.lastLevel) ? p.lastLevel : 0;
+    return { levels, lastLevel: last < 0 ? 0 : last };
+  } catch {
+    return emptyProgress();
+  }
+}
+
+function writeProgress(progress) {
+  const s = store();
+  if (!s) return false;
+  try {
+    s.setItem(PROGRESS_KEY, JSON.stringify(progress));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 這一關拿過最好的獎牌（沒過關 → null） */
+function medalFor(progress, levelId) {
+  const rec = progress && progress.levels ? progress.levels[levelId] : null;
+  return rec && rec.medal ? rec.medal : null;
+}
+
+function isSolved(progress, levelId) {
+  const rec = progress && progress.levels ? progress.levels[levelId] : null;
+  return Boolean(rec && rec.solved !== false);
+}
+
+/**
+ * 記錄一次過關。回傳 { progress, improved }
+ *   improved = true 表示這次比之前更好（第一次過關也算）
+ * 獎牌只升級不降級，所以「用爛解重過」不會把金牌洗掉。
+ */
+function recordSolve(progress, levelId, { medal = null, instructions = 0, steps = 0, at = Date.now() } = {}) {
+  const cur = progress || emptyProgress();
+  const next = { levels: { ...cur.levels }, lastLevel: cur.lastLevel };
+  const prev = next.levels[levelId];
+  const prevRank = prev && prev.medal ? (MEDAL_RANK[prev.medal] ?? 0) : 0;
+  const newRank = medal ? (MEDAL_RANK[medal] ?? 0) : 0;
+  const improved = !prev || newRank > prevRank;
+
+  next.levels[levelId] = {
+    solved: true,
+    medal: improved ? medal : (prev.medal ?? medal),
+    instructions: improved ? instructions : (prev.instructions ?? instructions),
+    steps: improved ? steps : (prev.steps ?? steps),
+    at: improved ? at : (prev.at ?? at),
+  };
+  return { progress: next, improved };
+}
+
+function setLastLevel(progress, index) {
+  const cur = progress || emptyProgress();
+  return { levels: { ...cur.levels }, lastLevel: Number.isInteger(index) ? index : cur.lastLevel };
+}
+
+/** 關卡選單上的標記：金牌／已過關／還沒過 */
+function badgeFor(progress, levelId) {
+  const medal = medalFor(progress, levelId);
+  if (medal === 'gold') return '🥇';
+  if (medal === 'silver') return '🥈';
+  if (medal === 'bronze') return '🥉';
+  return isSolved(progress, levelId) ? '✓' : '';
+}
+
+/** 全部加總：已過幾關、各獎牌數（給老師一眼看進度） */
+function summarize(progress, levels) {
+  const ids = (levels || []).map((l) => l.id);
+  const out = { total: ids.length, solved: 0, gold: 0, silver: 0, bronze: 0 };
+  for (const id of ids) {
+    if (!isSolved(progress, id)) continue;
+    out.solved += 1;
+    const m = medalFor(progress, id);
+    if (m === 'gold') out.gold += 1;
+    else if (m === 'silver') out.silver += 1;
+    else if (m === 'bronze') out.bronze += 1;
+  }
+  return out;
+}
+
+
+// ══════════ js/sound.js ══════════
+/**
+ * sound.js — 音效（全部用 WebAudio 現場合成，不下載任何音檔）
+ *
+ * 為什麼用合成而不是 mp3：
+ *   單檔版要能「雙擊就能玩」、PWA 要離線可用 —— 多一個音檔就多一個會 404 的東西。
+ *   振盪器 + 增益包絡 5 行程式就有「叮」的一聲，檔案大小 0。
+ *
+ * 三個原則：
+ *   1. 沒有 WebAudio（Node 測試、老瀏覽器）→ 全部 no-op，不能讓遊戲壞掉
+ *   2. iOS/Android 要「使用者手勢之後」才能發聲 —— 所以第一次點擊時才建立 ctx
+ *   3. 靜音狀態存 localStorage（老師上課想安靜，關一次就好）
+ */
+
+const MUTE_KEY = 'rp_mute_v1';
+
+let ctx = null;
+let muted = null;
+
+function audioContext() {
+  if (typeof window === 'undefined') return null;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!ctx) {
+    try { ctx = new AC(); } catch { ctx = null; return null; }
+  }
+  // iOS：第一次發聲前 ctx 會是 suspended，要 resume（要在手勢的呼叫堆疊裡）
+  if (ctx.state === 'suspended') { try { ctx.resume(); } catch { /* 忽略 */ } }
+  return ctx;
+}
+
+function isMuted() {
+  if (muted === null) {
+    try {
+      muted = typeof localStorage !== 'undefined' && localStorage.getItem(MUTE_KEY) === '1';
+    } catch { muted = false; }
+  }
+  return Boolean(muted);
+}
+
+function setMuted(v) {
+  muted = Boolean(v);
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch { /* 忽略 */ }
+  return muted;
+}
+
+function toggleMuted() {
+  return setMuted(!isMuted());
+}
+
+/** 一個音：freq→freqEnd 的掃頻 + 線性衰減 */
+function tone(c, { freq = 440, freqEnd = null, dur = 0.09, type = 'sine', gain = 0.16, delay = 0 } = {}) {
+  const t0 = c.currentTime + delay;
+  const osc = c.createOscillator();
+  const g = c.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (freqEnd !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(1, freqEnd), t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g);
+  g.connect(c.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.02);
+}
+
+const SOUNDS = {
+  walk: (c) => tone(c, { freq: 300, dur: 0.055, type: 'square', gain: 0.09 }),
+  jump: (c) => tone(c, { freq: 380, freqEnd: 760, dur: 0.13, type: 'triangle', gain: 0.13 }),
+  light: (c) => {
+    tone(c, { freq: 880, dur: 0.09, type: 'sine', gain: 0.14 });
+    tone(c, { freq: 1320, dur: 0.16, type: 'sine', gain: 0.1, delay: 0.06 });
+  },
+  turn: (c) => tone(c, { freq: 220, dur: 0.05, type: 'sine', gain: 0.08 }),
+  blocked: (c) => tone(c, { freq: 150, freqEnd: 110, dur: 0.1, type: 'sawtooth', gain: 0.08 }),
+  win: (c) => {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      tone(c, { freq: f, dur: 0.16, type: 'triangle', gain: 0.13, delay: i * 0.09 });
+    });
+  },
+  fail: (c) => {
+    tone(c, { freq: 330, freqEnd: 220, dur: 0.14, type: 'triangle', gain: 0.1 });
+    tone(c, { freq: 220, freqEnd: 160, dur: 0.18, type: 'triangle', gain: 0.1, delay: 0.12 });
+  },
+};
+
+/** 播放指定音效（不知道的名字就安靜略過） */
+function sfx(name) {
+  if (isMuted()) return false;
+  const c = audioContext();
+  if (!c) return false;
+  const f = SOUNDS[name];
+  if (!f) return false;
+  try { f(c); } catch { return false; }
+  return true;
+}
+
+/**
+ * 把引擎的執行動作換成音效。
+ * moved = false 代表撞牆／原地轉不到（動作沒生效）→ 用「卡住」的低音，
+ * 孩子一聽就知道「這一步沒走成」，不用回頭看文字。
+ */
+function sfxForAction(action, moved = true) {
+  if (action === null || action === undefined) return false;
+  if (moved === false) return sfx('blocked');
+  if (action === 'walk') return sfx('walk');
+  if (action === 'jump') return sfx('jump');
+  if (action === 'light') return sfx('light');
+  if (action === 'turnLeft' || action === 'turnRight') return sfx('turn');
+  return false;
 }
 
 
@@ -2928,6 +3309,15 @@ const elResult = document.getElementById('result');
 
 // ── 狀態 ───────────────────────────────────────────
 const renderer = new Renderer(canvas);
+
+// ★ 角色圖：decode 完就換掉積木人；載不到就維持積木人（不能因為一張圖壞掉就玩不了）
+const robotImg = new Image();
+robotImg.onload = () => {
+  renderer.setRobotImage(robotImg);
+  if (world) renderer.draw(world);
+};
+robotImg.src = ROBOT_ART.dataUri;
+
 let level = null;
 let world = null;
 let interp = null;
@@ -2938,13 +3328,29 @@ let editor = null;
 let curIndex = 0;
 let solved = false;
 
+// ★ 進度（localStorage）：關掉分頁也記得哪幾關過了、上次玩到第幾關
+let progress = readProgress();
+
 // ── 關卡選擇 ───────────────────────────────────────
+/** 選單文字：過了的關卡前面帶獎牌（🥇🥈🥉 或 ✓），老師一眼看得出學生到哪 */
+function levelOptionLabel(def, i) {
+  const badge = badgeFor(progress, def.id);
+  return `${badge ? `${badge} ` : ''}${def.id}　${def.title}`;
+}
+
 LEVELS.forEach((def, i) => {
   const o = document.createElement('option');
   o.value = String(i);
-  o.textContent = `${def.id}　${def.title}`;
   selLevel.appendChild(o);
 });
+
+/** 只換文字、不重建 option（重建會讓目前選取的關卡跳掉） */
+function refreshLevelOptions() {
+  [...selLevel.options].forEach((o, i) => {
+    o.textContent = levelOptionLabel(LEVELS[i], i);
+  });
+}
+refreshLevelOptions();
 
 // ── 編輯器 ─────────────────────────────────────────
 editor = new Editor(document.getElementById('editor'), {
@@ -2972,6 +3378,13 @@ function loadLevel(index) {
   level = LEVELS[index];
   selLevel.value = String(index);
   setSolved(false);
+  finish._celebratedFor = null;
+
+  // 記住「上次玩到哪一關」——下次打開直接接續
+  if (progress.lastLevel !== index) {
+    progress = setLastLevel(progress, index);
+    writeProgress(progress);
+  }
 
   world = new World(buildTiles(level), level.start);
   interp = new Interpreter(world);
@@ -3086,12 +3499,15 @@ function startRun() {
   editor.setExecutingPath(null);
   setStatus('執行中…', 's-run');
   btnRun.textContent = '⏸ 停止';
+  finish._celebratedFor = null;   // 新的一次執行 → 允許再慶祝一次
 
   const tick = () => {
     const rec = interp.step();
     if (rec === null) { finish(); return; }
     renderer.draw(world);
     editor.setExecutingPath(rec.path);
+    // 音效跟動作綁在一起：孩子不用回頭看文字也知道這一步發生了什麼
+    sfxForAction(rec.action, rec.moved);
     updateStats();
     setStatus(`執行中… ${rec.action}`, 's-run');
     timer = setTimeout(tick, SPEED_MS);
@@ -3127,9 +3543,39 @@ function doStep() {
   const rec = interp.step();
   renderer.draw(world);
   if (rec === null) { finish(); return; }
+  sfxForAction(rec.action, rec.moved);
   editor.setExecutingPath(rec.path);
   updateStats();
   setStatus(`單步：${rec.action}${rec.moved === false ? '（沒有動作）' : ''}`, 's-run');
+}
+
+/**
+ * 過關慶祝：純 CSS 撒紙花疊層（#celebrate）。
+ *
+ * 為什麼不用 requestAnimationFrame 在 canvas 上畫：
+ *   canvas 每次 draw(world) 都是整張重畫，要把紙花畫進 canvas 就得讓 renderer 多養
+ *   一份「粒子狀態」——那會把一個純渲染模組變成有狀態的動畫引擎。
+ *   DOM 疊層 + CSS keyframes 一樣的視覺效果，renderer 與測試完全不用動。
+ */
+function celebrate() {
+  const box = document.getElementById('celebrate');
+  if (!box) return;
+  box.innerHTML = '';
+  const icons = ['🎉', '✨', '⭐', '🎊'];
+  for (let i = 0; i < 18; i++) {
+    const s = document.createElement('span');
+    s.textContent = icons[i % icons.length];
+    s.style.left = `${8 + Math.random() * 84}%`;
+    s.style.animationDelay = `${(Math.random() * 0.35).toFixed(2)}s`;
+    s.style.fontSize = `${18 + Math.round(Math.random() * 16)}px`;
+    box.appendChild(s);
+  }
+  box.classList.add('on');
+  clearTimeout(celebrate._t);
+  celebrate._t = setTimeout(() => {
+    box.classList.remove('on');
+    box.innerHTML = '';
+  }, 1500);
 }
 
 function finish() {
@@ -3142,9 +3588,31 @@ function finish() {
   };
   const [text, cls] = msgs[interp.status] ?? ['結束', ''];
   setStatus(text, cls);
+  if (interp.status === STATUS.EXHAUSTED || interp.status === STATUS.STUCK) {
+    sfx('fail');
+    // 匿名統計：這一關「跑完但沒過」。跟 start/win 一起看，才知道孩子卡在哪一關。
+    statsTrack(`lv:${curIndex + 1}:fail`);
+  }
 
   if (interp.status === STATUS.WON) {
     const medal = interp.medal(level.medals);
+    // ★ 進度寫回 localStorage（獎牌只升級不降級：爛解重過不會洗掉金牌）。
+    //   單步連按會一直叫到 finish()，所以慶祝與音效只發一次（_celebratedFor）。
+    const rec = recordSolve(progress, level.id, {
+      medal,
+      instructions: interp.totalInstructions,
+      steps: interp.executedSteps,
+    });
+    progress = rec.progress;
+    if (rec.improved) {
+      writeProgress(progress);
+      refreshLevelOptions();
+    }
+    if (finish._celebratedFor !== curIndex) {
+      finish._celebratedFor = curIndex;
+      celebrate();
+      sfx('win');
+    }
     // 匿名統計：這一關過關了、拿到什麼牌。用來算「孩子卡在第幾關」。
     statsTrack(`lv:${curIndex + 1}:win`);
     if (medal) statsTrack(`m:${medal}`);
@@ -3216,6 +3684,23 @@ btnAns.addEventListener('click', () => {
 });
 
 selLevel.addEventListener('change', (e) => loadLevel(Number(e.target.value)));
+
+// ── 音效開關（狀態存 localStorage：老師上課想安靜，關一次就好）──
+const btnSound = document.getElementById('soundbtn');
+function refreshSoundLabel() {
+  if (!btnSound) return;
+  btnSound.textContent = isMuted() ? '🔇 靜音' : '🔊 音效';
+  btnSound.setAttribute('aria-pressed', String(!isMuted()));
+  btnSound.title = isMuted() ? '目前靜音，點一下開聲音' : '目前有聲音，點一下關掉';
+}
+if (btnSound) {
+  btnSound.addEventListener('click', () => {
+    toggleMuted();
+    refreshSoundLabel();
+    if (!isMuted()) sfx('light');   // 開聲音時給一聲，順便確認真的有聲音
+  });
+}
+refreshSoundLabel();
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.repeat) {
@@ -3289,7 +3774,9 @@ window.__game = {
   loadLevel,
 };
 
-loadLevel(0);
+// 開場直接接續上次的關卡（沒有紀錄就是第 1 關）
+const startIndex = Math.min(Math.max(progress.lastLevel || 0, 0), LEVELS.length - 1);
+loadLevel(startIndex);
 
 })();
 </script>
