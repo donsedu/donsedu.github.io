@@ -246,6 +246,169 @@
       background: var(--bg); padding: 8px 0; margin: -8px 0;
     }
   }
+  /* ════════════════════════════════════════════════════════
+     操作模式（初階／中階／高階）
+     ════════════════════════════════════════════════════════ */
+
+  /* ── 模式切換器（#topbar）──
+     為什麼放 #topbar：上課時老師指著螢幕講「今天用中階」，孩子要一眼看到現在是哪一種。 */
+  #modebar, #codelangbar { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+  #modebar button, #codelangbar button {
+    font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    min-height: 40px; padding: 6px 12px; border-radius: 8px;
+    background: var(--panel-2); color: var(--muted); border: 1px solid var(--line);
+  }
+  #modebar button.on, #codelangbar button.on {
+    background: var(--accent); color: #fff; border-color: var(--accent);
+  }
+  /* 老師鎖定（?mode=…）時按鈕停用，但「目前是哪個模式」要看得清楚 → on 的那顆不變灰 */
+  #modebar button:disabled { cursor: not-allowed; opacity: .55; }
+  #modebar button.on:disabled { opacity: 1; }
+  .mode-lock { font-size: 11.5px; font-weight: 700; color: var(--accent-2); }
+  /* [hidden] 的 display:none 會被上面的 display:flex 蓋掉，這裡補回來 */
+  #codelangbar[hidden] { display: none; }
+
+  /* ── 中階：Scratch 式外觀（只改視覺，行為一個都沒動）──
+     為什麼要改：孩子在 Scratch 看慣了「C 形」的重複積木；
+     一條純色清單看不出「這裡包住了一組指令」。 */
+  /* 動作＝藍、控制（重複）＝橘：兩類指令分色，一眼分得出「動作」與「控制」 */
+  .ed-row-block { background: #2f5a94; border-color: #4a86e8; }
+  .ed-row-repeat { background: #8a5320; border-color: #d18b3f; }
+  /* 卡榫缺口：積木底下一個小凸點，堆起來像真的接在一起（積木的「型」） */
+  .ed-row-block::after, .ed-row-repeat::after {
+    content: ''; position: absolute; left: 14px; bottom: -5px;
+    width: 16px; height: 6px; border-radius: 0 0 7px 7px;
+    background: inherit;
+  }
+  /* C 形包覆：重複裡的每一列左側畫一條橘線，跟重複本體連成「包起來」的樣子 */
+  .ed-row:not([data-depth="0"]) { border-left: 5px solid #d18b3f; }
+  /* 收尾括號：左線 + 底線 + 左下圓角 = C 的下半邊；
+     margin 用 (depth+1) 對齊「重複裡面」那一層（收尾列的 depth 是重複本身的 depth） */
+  .ed-row.ed-row-close {
+    border-left: 5px solid #d18b3f; border-bottom: 5px solid #d18b3f;
+    margin-left: calc((var(--depth, 0) + 1) * 18px);
+    border-radius: 0 0 0 10px;
+  }
+  /* 執行中／編輯焦點的高亮不能被上面的橘線蓋掉 */
+  .ed-row.ed-exec { border-left-color: var(--accent-2); }
+  .ed-row.ed-focus-target { border-left-color: var(--ok); }
+
+  /* ── 初階：橫向一列大積木（WeDo 式）──
+     為什麼圖示大、字少、積木高 56px：小二小三的手指與視力，按鈕做小了就是按不到。 */
+  .ez-palette-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .ez-palette-items { display: flex; flex-wrap: wrap; gap: 8px; }
+  button.ez-pal {
+    font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+    min-height: 56px; padding: 10px 14px; border-radius: 12px;
+    background: #2f5a94; color: #fff; border: 1px solid #4a86e8;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  button.ez-pal[data-name="repeat"] { background: #8a5320; border-color: #d18b3f; }
+  button.ez-pal:hover { filter: brightness(1.12); }
+  .ez-ic { font-size: 18px; line-height: 1; }
+  .ez-label { white-space: nowrap; }
+
+  .ez-focusbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: #2f4a34; border: 1px solid #3f6b46; border-radius: 8px;
+    padding: 6px 10px; font-size: 12px;
+  }
+  .ez-focusbar[hidden] { display: none; }
+  .ez-focus-text { color: #bfe6c6; }
+
+  /* 橫向一列、不換行、可以左右滑（積木多了也不會擠成一團字） */
+  .ez-strip {
+    display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;
+    overflow-x: auto; padding: 10px 8px; min-height: 96px;
+    background: #182533; border: 1px solid var(--line); border-radius: 12px;
+  }
+  .ez-empty { color: #6c81a0; font-size: 13px; padding: 0 6px; }
+  .ez-card {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
+    min-height: 56px; padding: 8px 10px; border-radius: 12px;
+    font-size: 15px; font-weight: 600; color: #fff;
+    background: #2f5a94; border: 1px solid #4a86e8;
+  }
+  .ez-card.ez-inner { min-height: 48px; font-size: 14px; background: #34507a; }
+  button.ez-x {
+    font: inherit; font-size: 13px; cursor: pointer; color: #fff;
+    min-width: 32px; min-height: 32px; border-radius: 999px;
+    background: rgba(0, 0, 0, .3); border: 1px solid rgba(255, 255, 255, .22);
+  }
+  button.ez-x:hover { background: #5a2a20; border-color: var(--danger); }
+
+  .ez-repeat {
+    flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; padding: 8px;
+    border-radius: 14px; background: #2a2013; border: 2px solid #d18b3f;
+  }
+  /* 綠框 = 目前的編輯焦點（接下來點的積木都會進到這個容器裡） */
+  .ez-repeat.ez-focused { border-color: var(--ok); box-shadow: 0 0 0 2px rgba(87, 199, 133, .5); }
+  .ez-repeat-head {
+    display: flex; align-items: center; gap: 6px; cursor: pointer;
+    color: #ffd9a0; font-size: 15px; font-weight: 700;
+  }
+  .ez-repeat .ez-body {
+    display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; padding: 6px;
+    border-radius: 10px; background: #1b2531; border-left: 4px solid #d18b3f;
+  }
+  .ez-count { min-width: 22px; text-align: center; color: var(--accent-2); font-size: 17px; }
+  .ez-times { font-size: 12px; color: var(--muted); }
+  /* −/＋ 兩顆大鈕（40px）：不做數字鍵盤，幼兒手指按不到小按鍵 */
+  button.ez-step {
+    font: inherit; font-size: 18px; font-weight: 700; cursor: pointer;
+    min-width: 40px; min-height: 40px; border-radius: 10px;
+    background: #3a2b17; color: #ffd9a0; border: 1px solid #d18b3f;
+  }
+  button.ez-step:hover { filter: brightness(1.2); }
+  .ez-locked { font-size: 12px; color: #ffcf7a; line-height: 1.6; max-width: 230px; }
+  .ez-locked-hint { display: block; color: var(--muted); }
+  button.ez-plus, button.ez-plus-main {
+    font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; flex: 0 0 auto;
+    min-width: 44px; min-height: 44px; border-radius: 12px;
+    background: #1e3a2a; color: #6fe0a3; border: 1px dashed #3f6b46;
+  }
+  button.ez-plus-main { min-height: 56px; }
+  button.ez-plus.on, button.ez-plus-main.on { border-style: solid; border-color: var(--ok); }
+  .ez-card.ez-exec, .ez-repeat.ez-exec {
+    box-shadow: 0 0 0 3px var(--accent-2); background: #4a4526;
+  }
+
+  /* ── 高階：文字編輯器（CodeCombat 式）── */
+  .code-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .code-tip { font-size: 12px; color: var(--muted); }
+  .code-lang { display: inline-flex; gap: 4px; }
+  button.code-langbtn {
+    font: inherit; font-size: 12px; cursor: pointer; min-height: 34px; padding: 4px 10px;
+    border-radius: 8px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--line);
+  }
+  button.code-langbtn.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .code-wrap {
+    display: flex; background: #121c28; border: 1px solid var(--line);
+    border-radius: 10px; overflow: hidden;
+  }
+  .code-gutter {
+    flex: 0 0 auto; min-width: 46px; padding: 10px 6px; text-align: right;
+    background: #0f1823; border-right: 1px solid var(--line);
+    overflow: hidden; user-select: none; -webkit-user-select: none;
+  }
+  /* 行號與 textarea 的 font-size / line-height 必須一模一樣，否則行號會對不上行 */
+  .code-ln {
+    display: block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 14px; line-height: 1.6; color: #54687f;
+  }
+  .code-ln.on { color: var(--accent-2); font-weight: 700; }
+  .code-ln.on::after { content: ' ◀'; }
+  .code-area {
+    flex: 1 1 auto; min-width: 0; min-height: 200px; padding: 10px;
+    background: transparent; color: var(--text); border: 0; outline: none; resize: vertical;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 14px; line-height: 1.6; tab-size: 2;
+  }
+  /* 打錯字時整塊微微泛紅：比只有一行小字更早被看到 */
+  .code-area.code-bad { background: rgba(228, 87, 46, .09); }
+  .code-errors { margin-top: 6px; display: flex; flex-direction: column; gap: 2px; }
+  .code-errors[hidden] { display: none; }
+  .code-err { font-size: 12.5px; line-height: 1.5; color: #ff9d8a; }
 </style>
 </head>
 <body>
@@ -253,6 +416,19 @@
     <div id="left">
       <div id="topbar">
         <select id="level" aria-label="選擇關卡"></select>
+        <!-- 操作模式：三段式切換（初階／中階／高階）。狀態存 localStorage（rp_mode_v1），
+             老師可用網址 ?mode=easy|mid|code 鎖定（按鈕 disabled + 顯示「老師鎖定」）。 -->
+        <div id="modebar" role="group" aria-label="操作模式">
+          <button type="button" data-mode="easy">初階</button>
+          <button type="button" data-mode="mid">中階</button>
+          <button type="button" data-mode="code">高階</button>
+          <span id="modelock" class="mode-lock" hidden>🔒 老師鎖定</span>
+        </div>
+        <!-- 高階（文字）模式的關鍵字語言：中文為預設（小三讀得懂），英文是給 APCS 銜接用 -->
+        <div id="codelangbar" role="group" aria-label="關鍵字語言" hidden>
+          <button type="button" data-lang="zh">中文</button>
+          <button type="button" data-lang="en">English</button>
+        </div>
         <button class="ctl ghost" id="soundbtn" type="button" aria-pressed="true">🔊 音效</button>
         <div id="status"></div>
       </div>
@@ -281,6 +457,8 @@
       </div>
 
       <div id="result"></div>
+      <!-- 初階模式想執行「含巢狀重複」的程式時，一鍵切到中階（設計文件：不讓孩子卡在表達不了的結構） -->
+      <button class="ctl ghost" id="modeswitch" type="button" hidden>⤴ 切到中階模式</button>
 
       <div class="controls">
         <button class="ctl primary" id="nextbtn">下一關 ▶</button>
@@ -296,8 +474,8 @@
 
   <script>
 /* 邏輯機器人 — 單檔建置版（自動產生，請勿直接編輯）
-   來源：js/world.js, js/engine.js, js/program.js, js/levels.js, js/render.js, js/concepts.js, js/analytics.js, js/robot-art.js, js/progress.js, js/sound.js, js/editor.js, js/main.js
-   建置：2026-12-16T10:02:42.452Z
+   來源：js/world.js, js/engine.js, js/program.js, js/levels.js, js/render.js, js/concepts.js, js/analytics.js, js/robot-art.js, js/progress.js, js/sound.js, js/editor.js, js/textprogram.js, js/editor-easy.js, js/editor-code.js, js/main.js
+   建置：2026-12-16T10:07:56.109Z
 */
 (function () {
 'use strict';
@@ -3269,6 +3447,918 @@ function pathToBlock(program, path) {
 // 之前這裡有一份自己的實作 —— 同一套規則存在兩份，就是兩邊會慢慢不一致的開始。
 
 
+// ══════════ js/textprogram.js ══════════
+/**
+ * textprogram.js — 高階（文字）模式的「文字 ↔ 程式」雙向轉換（純邏輯，零 DOM）
+ *
+ * 為什麼要獨立成一個模組：
+ *   三種模式共用同一份程式模型（program.js 的 { name } / { name:'repeat', counter, body }），
+ *   所以「高階」不能自己養一份資料結構 —— 它只是同一棵樹的文字視圖。
+ *   來回轉換（round-trip）因此在 Node 裡可以完整測試，不需要瀏覽器。
+ *
+ * 詞表（2026-12-16 馬哥拍板：中文為預設，英文只是開關）：
+ *   中文   走一步 / 跳 / 點燈 / 左轉 / 右轉 / 重複 3 次 { … }
+ *   英文   walk() / jump() / light() / turnLeft() / turnRight() / repeat(3) { … }
+ *
+ * 語法刻意只有「一行一個指令 + 大括號」：
+ *   孩子要學的是「重複」的結構，不是分號、括號、型別。
+ *   支援空行與 // 註解（一行內 // 之後都算註解）—— 讓孩子可以替自己的程式寫說明。
+ */
+
+
+const DEFAULT_LANG = 'zh';
+
+/** 重複次數的合法範圍（與 program.setCounter 的夾值一致：1–9） */
+const REPEAT_MIN = 1;
+const REPEAT_MAX = 9;
+
+// 中文關鍵字（詞表本身是給 toText 輸出用的「標準寫法」）
+const ZH_ACTION = Object.freeze({
+  walk: '走一步',
+  jump: '跳',
+  light: '點燈',
+  turnLeft: '左轉',
+  turnRight: '右轉',
+});
+
+// 英文關鍵字
+const EN_ACTION = Object.freeze({
+  walk: 'walk',
+  jump: 'jump',
+  light: 'light',
+  turnLeft: 'turnLeft',
+  turnRight: 'turnRight',
+});
+
+/**
+ * 中文的「別名」：中階積木上印的是「向左轉／向右轉」，孩子照著打字不該被判錯。
+ * 只放「能在中階畫面上看到」的詞——多放會讓錯誤訊息越來越難講清楚。
+ */
+const ZH_ALIAS = Object.freeze({
+  向左轉: 'turnLeft',
+  向右轉: 'turnRight',
+});
+
+const ZH_REPEAT_LABEL = '重複';
+
+/** 某語言下這個動作積木的標準寫法（repeat 另外處理） */
+function actionText(name, lang) {
+  if (lang === 'en') return `${EN_ACTION[name] ?? name}()`;
+  return ZH_ACTION[name] ?? BLOCK_LABEL[name] ?? name;
+}
+
+/** 一行裡 // 之後都是註解（沒有字串型別，所以不需要處理引號內的 //） */
+function stripComment(line) {
+  const i = line.indexOf('//');
+  return i >= 0 ? line.slice(0, i) : line;
+}
+
+// ─────────────────────────────────────────────
+// 程式 → 文字
+// ─────────────────────────────────────────────
+
+/**
+ * 把程式樹寫成文字。
+ * 空程式 → 空字串（parseText('') 會還原成 []，round-trip 成立）。
+ * @param {Array} program
+ * @param {{lang?: 'zh'|'en'}} options
+ * @returns {string}
+ */
+function toText(program, options = {}) {
+  const lang = options.lang === 'en' ? 'en' : 'zh';
+  const out = [];
+
+  const emit = (list, depth) => {
+    // 縮排用兩個空白：跟積木的層級一樣一眼看得出來，也不會把版面撐太寬
+    const pad = '  '.repeat(depth);
+    for (const b of list ?? []) {
+      if (!b) continue;
+      if (b.name === 'repeat') {
+        out.push(
+          lang === 'en'
+            ? `${pad}repeat(${b.counter}) {`
+            : `${pad}${ZH_REPEAT_LABEL} ${b.counter} 次 {`
+        );
+        emit(b.body, depth + 1);
+        out.push(`${pad}}`);
+      } else {
+        out.push(pad + actionText(b.name, lang));
+      }
+    }
+  };
+
+  emit(program, 0);
+  return out.join('\n');
+}
+
+// ─────────────────────────────────────────────
+// 文字 → 程式
+// ─────────────────────────────────────────────
+
+const lettersOnly = (s) => /^[A-Za-z]+$/.test(s);
+
+/** 夾到合法的重複次數（解析時遇到 0 或 99 也會收下來，但同時留一條錯誤） */
+function clampRepeat(n) {
+  return Math.max(REPEAT_MIN, Math.min(REPEAT_MAX, Math.round(Number(n))));
+}
+
+/**
+ * 解析文字。
+ *
+ * @param {string} text
+ * @param {{lang?: 'zh'|'en', allowed?: string[]}} options
+ *        allowed：關卡開放的指令（有的話就一併擋「這一關沒開放」）
+ * @returns {{
+ *   program: Array,
+ *   errors: Array<{line:number, msg:string}>,
+ *   lineMap: Object<string, number>,
+ * }}
+ *   errors 為空 = 解析成功（呼叫端才可以把 program 換掉）。
+ *   lineMap：{ '0': 2, '1': 5, '1.0': 6 } 這種「積木 path → 行號」的對照表，
+ *           給高階編輯器高亮「現在執行到哪一行」用（見 lineOfPath）。
+ *   解析失敗時 program 仍是「盡力拼出來」的結果 —— 方便測試與除錯，
+ *   但呼叫端（CodeEditor）在有 errors 時一律不採用它。
+ */
+function parseText(text, options = {}) {
+  const lang = options.lang === 'en' ? 'en' : 'zh';
+  const allowed = Array.isArray(options.allowed) && options.allowed.length > 0
+    ? options.allowed
+    : null;
+
+  const program = [];
+  const lineMap = {};
+  const errors = [];
+
+  // 詞表 → 查表（中文：標準寫法 + 別名；英文：不分大小寫）
+  const lookup = new Map();
+  for (const name of PALETTE) {
+    if (lang === 'en') lookup.set(EN_ACTION[name].toLowerCase(), name);
+    else lookup.set(ZH_ACTION[name] ?? BLOCK_LABEL[name], name);
+  }
+  if (lang !== 'en') {
+    for (const [word, name] of Object.entries(ZH_ALIAS)) lookup.set(word, name);
+  }
+
+  // 用堆疊處理大括號：每一層就是「一個容器」（主程式或某個 repeat 的 body）
+  const stack = [{ list: program, parentPath: [], openLine: 0 }];
+  const cur = () => stack[stack.length - 1];
+  const labelOf = (name, l) => (name === 'repeat'
+    ? ZH_REPEAT_LABEL
+    : (l === 'en' ? (EN_ACTION[name] ?? name) : (ZH_ACTION[name] ?? name)));
+  const budget = (name) => {
+    if (!allowed) return;
+    if (!allowed.includes(name)) {
+      errors.push({ line: 0, msg: `這一關沒有開放「${labelOf(name, lang)}」` });
+    }
+  };
+
+  const lines = String(text ?? '').split('\n');
+
+  lines.forEach((rawLine, idx) => {
+    const lineNo = idx + 1;
+    const code = stripComment(rawLine).trim();
+    // 空行與純註解行：不產生積木，也不佔用 lineMap
+    if (code === '') return;
+
+    // ── 收尾的大括號 ──
+    if (code === '}') {
+      if (stack.length === 1) {
+        errors.push({ line: lineNo, msg: '多出來的 }：前面沒有對應的「重複」' });
+        return;
+      }
+      stack.pop();
+      return;
+    }
+
+    const before = errors.length;   // 這一行的錯誤從哪一筆開始（用來補行號）
+
+    // ── 重複的開頭 ──
+    const open = matchRepeatOpen(code, lang);
+    if (open) {
+      const n = Number(open.counter);
+      if (n < REPEAT_MIN || n > REPEAT_MAX) {
+        errors.push({ line: lineNo, msg: `${ZH_REPEAT_LABEL}的次數要在 ${REPEAT_MIN} 到 ${REPEAT_MAX} 之間` });
+      }
+      budget('repeat');
+      // 次數不合法時仍然把積木收下來（夾到合法值）：否則它底下的內容會變成孤兒，
+      // 錯誤訊息講起來反而更難懂。
+      const block = { name: 'repeat', counter: clampRepeat(n), body: [] };
+      const parent = cur();
+      const path = [...parent.parentPath, parent.list.length];
+      lineMap[path.join('.')] = lineNo;
+      parent.list.push(block);
+      stack.push({ list: block.body, parentPath: path, openLine: lineNo });
+      markLine(errors, before, lineNo);
+      return;
+    }
+
+    // 寫了「重複」但沒有大括號（最常見的手誤）→ 給明確的寫法提示
+    if (lang === 'zh' ? code.startsWith(ZH_REPEAT_LABEL) : /^repeat\b/i.test(code)) {
+      errors.push({ line: lineNo, msg: lang === 'zh'
+        ? '「重複」的寫法是：重複 3 次 { … }'
+        : '重複的寫法是：repeat(3) { … }' });
+      return;
+    }
+
+    // ── 一般動作 ──
+    const name = matchAction(code, lang, lookup);
+    if (!name) {
+      errors.push({ line: lineNo, msg: `不認識的指令「${code}」` });
+      return;
+    }
+    budget(name);
+    const parent = cur();
+    const path = [...parent.parentPath, parent.list.length];
+    lineMap[path.join('.')] = lineNo;
+    parent.list.push({ name });
+    markLine(errors, before, lineNo);
+  });
+
+  // 沒有收斂的大括號：一條錯誤指到「那個沒關起來的重複」，比只講「少一個 }」好查
+  while (stack.length > 1) {
+    const frame = stack.pop();
+    errors.push({ line: frame.openLine, msg: '這個「重複」少了右邊關起來的 }' });
+  }
+
+  // 依行號排序：錯誤訊息照著孩子看文字的方向出現
+  errors.sort((a, b) => a.line - b.line);
+
+  return { program, errors, lineMap };
+}
+
+/** 剛剛在這一行的迴圈裡新增的錯誤補上行號（用一次比較省得每個分支都寫 lineNo） */
+function markLine(errors, from, lineNo) {
+  for (let i = from; i < errors.length; i++) {
+    if (errors[i].line === 0) errors[i].line = lineNo;
+  }
+}
+
+/** 認出「重複 N 次 {」或「repeat(N) {」 */
+function matchRepeatOpen(code, lang) {
+  const m = lang === 'en'
+    ? code.match(/^repeat\s*\(\s*(\d+)\s*\)\s*\{$/i)
+    : code.match(/^重複\s*(\d+)\s*次\s*\{$/);
+  return m ? { counter: m[1] } : null;
+}
+
+/** 認出一行動作指令 */
+function matchAction(code, lang, lookup) {
+  if (lang === 'en') {
+    const m = code.match(/^([A-Za-z]+)\s*\(\s*\)$/);
+    if (!m || !lettersOnly(m[1])) return null;
+    return lookup.get(m[1].toLowerCase()) ?? null;
+  }
+  return lookup.get(code) ?? null;
+}
+
+// ─────────────────────────────────────────────
+// lineMap 查詢
+// ─────────────────────────────────────────────
+
+/**
+ * path → 行號（找不到回 null）。
+ * 為什麼要有這個函式：執行引擎回報的 rec.path 是「樹上的位置」，
+ * 高階模式要把它變成「第幾行」才能高亮；這個換算只該有一個地方。
+ */
+function lineOfPath(lineMap, path) {
+  if (!lineMap || !Array.isArray(path) || path.length === 0) return null;
+  const v = lineMap[path.join('.')];
+  return v === undefined ? null : v;
+}
+
+
+// ══════════ js/editor-easy.js ══════════
+/**
+ * editor-easy.js — 初階（WeDo 式）編輯器 UI（DOM）
+ *
+ * 對外 API 與 editor.js 的 Editor 相同（constructor / setLevel / getProgram /
+ * setProgram / loadProgram / clearProgram / setExecutingPath / stats），
+ * main.js 不必知道自己拿到哪一種編輯器。
+ *
+ * 為什麼是「橫向一列、點一下加到尾端、✕ 刪除」（2026-12-16 馬哥拍板）：
+ *   WeDo 2.0 的程式區就是從左到右一條線。小二小三的手指還沒有拖放的準度，
+ *   拖放在平板上最容易變成「誤觸把積木搬走」——寧可多按一次 ✕ 也不要東西亂跑。
+ *
+ * 「重複」保留（不給巢狀）：
+ *   初階沒有迴圈的話，ch3 之後的關卡在初階全部玩不了；
+ *   但巢狀的收合／縮排是小三以上的認知負荷 → 深度上限 1 層，內嵌成一個大容器，
+ *   次數用 −/＋ 兩顆大鈕調（1–9），不做數字鍵盤（幼兒手指按不到小按鍵）。
+ *
+ * 規則都抽成純函式（easyCanAdd / easyCounter / easyIsCollapsible）匯出，
+ * 這樣「深度上限」「次數範圍」可以在 Node 裡直接測，不需要瀏覽器（本專案沒有 DOM 測試環境）。
+ */
+
+
+/** 初階的「重複」只准放一層（設計決定）：容器裡只能有一般動作 */
+const EASY_DEPTH_LIMIT = 1;
+const EASY_COUNTER_MIN = 1;
+const EASY_COUNTER_MAX = 9;
+
+const EASY_ICON = {
+  walk: '➜',
+  jump: '⤒',
+  light: '💡',
+  turnLeft: '↰',
+  turnRight: '↱',
+  repeat: '🔁',
+};
+
+// ─────────────────────────────────────────────
+// 純函式（給測試用，也是 UI 的唯一規則來源）
+// ─────────────────────────────────────────────
+
+/** 這個容器還能不能再放一個「重複」：初階只有主流程（[]）可以，重複裡面不行 */
+function easyAllowsRepeat(parentPath) {
+  return (parentPath ?? []).length < EASY_DEPTH_LIMIT;
+}
+
+/** 次數加減並夾在 1–9（按鈕用；不讓孩子調到 0 次或 99 次） */
+function easyCounter(counter, delta) {
+  const n = Math.round(Number(counter) + Number(delta));
+  if (!Number.isFinite(n)) return EASY_COUNTER_MIN;
+  return Math.max(EASY_COUNTER_MIN, Math.min(EASY_COUNTER_MAX, n));
+}
+
+/**
+ * 這個「重複」在初階能不能展開。
+ * 裡面有巢狀的「重複」（例如從中階模式切過來）→ 不能展開，
+ * 只能顯示「重複 N 次（內含 M 個積木）不可展開」並提示切中階。
+ */
+function easyIsCollapsible(block) {
+  if (!block || block.name !== 'repeat') return false;
+  return (block.body ?? []).every((b) => b && b.name !== 'repeat');
+}
+
+/** 這個「重複」裡面有幾個積木（給「內含 M 個積木」用；巢狀的也算） */
+function easyCountInside(block) {
+  if (!block || block.name !== 'repeat') return 0;
+  return countAllBlocks(block.body ?? []);
+}
+
+/**
+ * 這個程式在初階表達得出來嗎？（表達不出來就要請孩子切到中階）
+ *
+ * ⚠️ nestingDepth 的 1 是「主程式那一層」（見 program.js），
+ *    所以初階可表達的最大深度是 1 + EASY_DEPTH_LIMIT（主程式 + 一層「重複」）。
+ *    寫成 > 1 會把「只有一層重複」的合法程式也一起擋下來。
+ */
+function easyNeedsMidMode(program) {
+  return nestingDepth(program) > 1 + EASY_DEPTH_LIMIT;
+}
+
+/**
+ * 初階要加的積木放不放得下。
+ * 先擋「重複裡不能再放重複」（初階的硬限制），再交給 program.js 的 canInsert 檢查格數。
+ */
+function easyCanAdd(program, parentPath, name, limits = DEFAULT_LIMITS) {
+  if (name === 'repeat' && !easyAllowsRepeat(parentPath)) {
+    return {
+      ok: false,
+      reason: '初階的「重複」裡面不能再放「重複」',
+      hint: '要疊兩層的話，切到中階模式。',
+    };
+  }
+  return canInsert(program, parentPath, name === 'repeat', limits);
+}
+
+// ─────────────────────────────────────────────
+// 編輯器
+// ─────────────────────────────────────────────
+
+class EasyEditor {
+  /**
+   * @param {HTMLElement} root
+   * @param {{onChange?:Function, onNotice?:Function}} hooks
+   */
+  constructor(root, hooks = {}) {
+    this.root = root;
+    this.onChange = hooks.onChange ?? (() => {});
+    this.onNotice = hooks.onNotice ?? (() => {});
+
+    this.program = [];
+    this.limits = { ...DEFAULT_LIMITS };
+    this.allowed = [];
+    this.focusPath = [];          // [] = 主流程；[i] = 第 i 個「重複」裡面（初階只會到一層）
+    this.executingPath = null;
+
+    this.buildSkeleton();
+    this.root.addEventListener('click', (e) => this.onClick(e));
+    this.render();
+  }
+
+  // ── 骨架 ──────────────────────────────────────────
+  buildSkeleton() {
+    this.root.innerHTML = `
+      <div class="ez-palette">
+        <div class="ez-palette-label">點一下積木，它會加到後面</div>
+        <div class="ez-palette-items"></div>
+      </div>
+      <div class="ez-focusbar" hidden>
+        <span class="ez-focus-text"></span>
+        <button type="button" class="ed-btn ez-focus-exit" data-act="focus" data-path="[]">回到主流程</button>
+      </div>
+      <div class="ez-strip" tabindex="0"></div>
+      <div class="ed-hintline"></div>
+    `;
+    this.$paletteLabel = this.root.querySelector('.ez-palette-label');
+    this.$paletteItems = this.root.querySelector('.ez-palette-items');
+    this.$focusBar = this.root.querySelector('.ez-focusbar');
+    this.$focusText = this.root.querySelector('.ez-focus-text');
+    this.$strip = this.root.querySelector('.ez-strip');
+    this.$hintline = this.root.querySelector('.ed-hintline');
+  }
+
+  // ── 對外（與 Editor 相同）─────────────────────────
+  setLevel(def) {
+    this.limits = { ...DEFAULT_LIMITS, ...(def.limits ?? {}) };
+    this.allowed = def.allowed ?? [];
+    this.program = [];
+    this.focusPath = [];
+    this.executingPath = null;
+    this.render();
+    this.onChange(this.program);
+  }
+
+  getProgram() {
+    return this.program;
+  }
+
+  setProgram(program) {
+    this.program = program;
+    this.focusPath = [];
+    this.render();
+    this.onChange(this.program);
+  }
+
+  /** 載入參考解（示範用） */
+  loadProgram(program) {
+    this.setProgram(cloneProgram(program ?? []));
+  }
+
+  clearProgram() {
+    this.program = [];
+    this.focusPath = [];
+    this.executingPath = null;
+    this.render();
+    this.onChange(this.program);
+  }
+
+  setExecutingPath(path) {
+    this.executingPath = path ?? null;
+    this.applyExec();
+  }
+
+  stats() {
+    return {
+      medalCost: medalCost(this.program),
+      totalBlocks: countAllBlocks(this.program),
+      problems: checkLimits(this.program, this.limits),
+    };
+  }
+
+  // ── 事件（全部用委派，重畫不必重新綁）──────────────
+  onClick(e) {
+    const el = e.target.closest('[data-act]');
+    if (!el) {
+      // 點主流程空白處 = 焦點回到主流程（設計文件）
+      if (e.target === this.$strip || e.target.classList.contains('ez-empty')) this.setFocus([]);
+      return;
+    }
+    e.stopPropagation();
+    const act = el.dataset.act;
+    const path = JSON.parse(el.dataset.path ?? '[]');
+    if (act === 'add') this.addBlock(el.dataset.name);
+    else if (act === 'del') this.doRemove(path);
+    else if (act === 'inc') this.doCounter(path, 1);
+    else if (act === 'dec') this.doCounter(path, -1);
+    else if (act === 'focus') this.setFocus(path);
+  }
+
+  // ── 繪製 ──────────────────────────────────────────
+  render() {
+    this.renderPalette();
+    this.renderStrip();
+    this.renderFocusBar();
+    this.renderHintLine();
+    this.applyExec();
+  }
+
+  renderPalette() {
+    const items = [...PALETTE.filter((n) => this.allowed.includes(n))];
+    if (this.allowed.includes('repeat')) items.push('repeat');
+    // 讓孩子知道下一個積木會放進哪裡（綠框是給視覺，這一行字是給讀字的孩子）
+    this.$paletteLabel.textContent = this.focusPath.length > 0
+      ? '點一下積木，它會加到「重複」裡面'
+      : '點一下積木，它會加到後面';
+
+    this.$paletteItems.innerHTML = items.map((name) => `
+      <button type="button" class="ez-pal" data-act="add" data-name="${name}">
+        <span class="ez-ic">${EASY_ICON[name] ?? ''}</span>
+        <span class="ez-label">${BLOCK_LABEL[name] ?? name}</span>
+      </button>
+    `).join('');
+  }
+
+  renderStrip() {
+    if (this.program.length === 0) {
+      this.$strip.innerHTML = '<div class="ez-empty">點上面的積木開始 ➜</div>';
+      return;
+    }
+    const cards = this.program.map((b, i) => {
+      const path = [i];
+      if (b.name === 'repeat') return this.renderRepeat(b, path);
+      return `
+        <div class="ez-card ez-act" data-path-key="${path.join('.')}">
+          <span class="ez-ic">${EASY_ICON[b.name] ?? ''}</span>
+          <span class="ez-label">${BLOCK_LABEL[b.name] ?? b.name}</span>
+          <button type="button" class="ez-x" data-act="del" data-path='${JSON.stringify(path)}'
+                  title="刪掉這個積木" aria-label="刪掉${BLOCK_LABEL[b.name] ?? ''}">✕</button>
+        </div>`;
+    }).join('');
+
+    // 尾端的 ⊕：代表「下一個積木放這裡」，點它＝把焦點叫回主流程
+    const tail = `
+      <button type="button" class="ez-plus-main${this.focusPath.length === 0 ? ' on' : ''}"
+              data-act="focus" data-path="[]" title="下一個積木放主流程的最後面">⊕</button>`;
+
+    this.$strip.innerHTML = cards + tail;
+  }
+
+  renderRepeat(b, path) {
+    const key = path.join('.');
+    const focused = this.focusPath.join('.') === key;
+    const collapsible = easyIsCollapsible(b);
+
+    const head = `
+      <div class="ez-repeat-head" data-act="focus" data-path='${JSON.stringify(path)}'>
+        <span class="ez-ic">${EASY_ICON.repeat}</span>
+        <span class="ez-label">重複</span>
+        <button type="button" class="ez-step" data-act="dec" data-path='${JSON.stringify(path)}'
+                aria-label="減少次數">−</button>
+        <span class="ez-count">${b.counter}</span>
+        <button type="button" class="ez-step" data-act="inc" data-path='${JSON.stringify(path)}'
+                aria-label="增加次數">＋</button>
+        <span class="ez-times">次</span>
+        <button type="button" class="ez-x" data-act="del" data-path='${JSON.stringify(path)}'
+                title="刪掉整個「重複」" aria-label="刪掉整個重複">✕</button>
+      </div>`;
+
+    if (!collapsible) {
+      // 從中階切過來、裡面有巢狀 → 初階展不開，也不准在裡面加東西（加了也看不到）
+      return `
+        <div class="ez-repeat ez-repeat-locked" data-path-key="${key}">
+          ${head}
+          <div class="ez-locked">🔁 重複 ${b.counter} 次（內含 ${easyCountInside(b)} 個積木）不可展開
+            <span class="ez-locked-hint">→ 請切到中階模式看內容</span></div>
+        </div>`;
+    }
+
+    const inner = (b.body ?? []).map((child, j) => {
+      const cpath = [...path, j];
+      return `
+        <div class="ez-card ez-act ez-inner" data-path-key="${cpath.join('.')}">
+          <span class="ez-ic">${EASY_ICON[child.name] ?? ''}</span>
+          <span class="ez-label">${BLOCK_LABEL[child.name] ?? child.name}</span>
+          <button type="button" class="ez-x" data-act="del" data-path='${JSON.stringify(cpath)}'
+                  title="刪掉這個積木" aria-label="刪掉${BLOCK_LABEL[child.name] ?? ''}">✕</button>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="ez-repeat${focused ? ' ez-focused' : ''}" data-path-key="${key}">
+        ${head}
+        <div class="ez-body">
+          ${inner}
+          <button type="button" class="ez-plus${focused ? ' on' : ''}" data-act="focus"
+                  data-path='${JSON.stringify(path)}' title="下一個積木放進這個重複">⊕</button>
+        </div>
+      </div>`;
+  }
+
+  renderFocusBar() {
+    const inRepeat = this.focusPath.length > 0;
+    this.$focusBar.hidden = !inRepeat;
+    if (inRepeat) this.$focusText.textContent = '新積木會放進「重複」裡面（綠框）';
+  }
+
+  renderHintLine() {
+    const problems = checkLimits(this.program, this.limits);
+    if (problems.length === 0) {
+      this.$hintline.textContent = '';
+      this.$hintline.className = 'ed-hintline';
+      return;
+    }
+    this.$hintline.textContent = problems[0].msg;
+    this.$hintline.className = 'ed-hintline ed-hintline-warn';
+  }
+
+  /** 高亮目前執行到的積木（引擎的 path → 對應的那張卡） */
+  applyExec() {
+    const key = this.executingPath ? this.executingPath.join('.') : null;
+    this.$strip.querySelectorAll('.ez-card, .ez-repeat').forEach((el) => {
+      el.classList.toggle('ez-exec', key !== null && el.dataset.pathKey === key);
+    });
+  }
+
+  // ── 操作 ──────────────────────────────────────────
+  addBlock(name) {
+    const check = easyCanAdd(this.program, this.focusPath, name, this.limits);
+    if (!check.ok) {
+      this.notice(check.reason, check.hint);
+      return;
+    }
+    const at = getListLength(this.program, this.focusPath);
+    const block = name === 'repeat'
+      ? { name: 'repeat', counter: 2, body: [] }
+      : { name };
+    const next = appendBlock(this.program, this.focusPath, block);
+    // 加了「重複」→ 焦點自動移進新容器（綠框）：接下來點的積木都會進到裡面
+    if (name === 'repeat') this.focusPath = [...this.focusPath, at];
+    this.commit(next);
+  }
+
+  doRemove(path) {
+    this.commit(removeAt(this.program, path));
+  }
+
+  doCounter(path, delta) {
+    const b = getBlockAt(this.program, path);
+    if (!b || b.name !== 'repeat') return;
+    this.commit(setCounter(this.program, path, easyCounter(b.counter, delta)));
+  }
+
+  setFocus(path) {
+    const next = (path ?? []).slice(0, 1);   // 初階最深就到一層
+    if (next.length === 1) {
+      const target = getBlockAt(this.program, next);
+      if (!target || target.name !== 'repeat') return;
+      if (!easyIsCollapsible(target)) {
+        this.notice('這個「重複」裡面還有巢狀的重複', '初階展不開，請切到中階模式。');
+        return;
+      }
+    }
+    this.focusPath = next;
+    this.render();
+  }
+
+  /** 移除積木後，焦點可能指到不存在的容器 → 拉回主流程 */
+  fixFocus() {
+    if (this.focusPath.length === 0) return;
+    const b = getBlockAt(this.program, this.focusPath);
+    if (!b || b.name !== 'repeat' || !easyIsCollapsible(b)) this.focusPath = [];
+  }
+
+  /** 所有異動的唯一出口：更新狀態 → 重畫 → 通知外面 */
+  commit(program) {
+    this.program = program;
+    this.fixFocus();
+    this.render();
+    this.onChange(this.program);
+  }
+
+  notice(reason, hint) {
+    this.$hintline.textContent = hint ? `${reason}。${hint}` : reason;
+    this.$hintline.className = 'ed-hintline ed-hintline-warn';
+    this.onNotice(reason, hint);
+  }
+}
+
+
+// ══════════ js/editor-code.js ══════════
+/**
+ * editor-code.js — 高階（文字）編輯器 UI（DOM）
+ *
+ * 對外 API 與 editor.js 的 Editor 完全一致（見 editor.js 檔頭）：
+ *   constructor(root, {onChange, onNotice, onLangChange, lang})
+ *   setLevel(def) / getProgram() / setProgram(p) / loadProgram(p) / clearProgram()
+ *   setExecutingPath(path) / stats()   ← main.js 不必知道自己拿到哪一種編輯器
+ *   另外多一個 setLang('zh'|'en')（只有文字模式有意義）。
+ *
+ * 為什麼要「同一組 API」：切換模式只是換一個 editor 實作、把同一份 program 交過去。
+ * 如果三種編輯器的介面不一樣，main.js 就會長出一堆 if (mode === ...)，那是 bug 的溫床。
+ *
+ * ★ 最關鍵的一條規則：**解析失敗時保留上一次成功解析的 program**。
+ *   孩子打到一半（例如只打了「重複 3 次 {」還來不及寫 }）就按執行，
+ *   如果程式被清成空的，他會以為自己白打了 —— 這是文字編輯器最容易讓人放棄的地方。
+ *   所以 getProgram() 永遠回「上一次成功解析」的內容，錯誤只顯示在錯誤列。
+ */
+
+
+/** 把文字安全地放進 innerHTML（錯誤訊息含孩子打的字，不能當 HTML 用） */
+function codeEscape(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+class CodeEditor {
+  /**
+   * @param {HTMLElement} root
+   * @param {{onChange?:Function, onNotice?:Function, onLangChange?:Function, lang?:string}} hooks
+   */
+  constructor(root, hooks = {}) {
+    this.root = root;
+    this.onChange = hooks.onChange ?? (() => {});
+    this.onNotice = hooks.onNotice ?? (() => {});
+    this.onLangChange = hooks.onLangChange ?? (() => {});
+
+    this.program = [];            // ★ 永遠是「上一次成功解析」的程式
+    this.limits = { ...DEFAULT_LIMITS };
+    this.allowed = [];
+    this.lang = hooks.lang === 'en' ? 'en' : DEFAULT_LANG;
+    this.lineMap = {};            // 積木 path → 行號（等高亮用）
+    this.errors = [];
+    this.executingPath = null;
+
+    this.buildSkeleton();
+    this.bind();
+    this.renderLang();
+    this.renderErrors();
+    this.renderGutter();
+  }
+
+  // ── 骨架 ──────────────────────────────────────────
+  buildSkeleton() {
+    this.root.innerHTML = `
+      <div class="code-toolbar">
+        <span class="code-tip">一行一個指令，\`//\` 後面可以寫註解</span>
+        <span class="code-lang" role="group" aria-label="關鍵字語言">
+          <button type="button" class="code-langbtn" data-lang="zh">中文</button>
+          <button type="button" class="code-langbtn" data-lang="en">English</button>
+        </span>
+      </div>
+      <div class="code-wrap">
+        <div class="code-gutter" aria-hidden="true"></div>
+        <textarea class="code-area" spellcheck="false" autocomplete="off"
+                  autocapitalize="off" autocorrect="off"
+                  aria-label="程式碼（一行一個指令）"></textarea>
+      </div>
+      <div class="code-errors" hidden></div>
+      <div class="ed-hintline"></div>
+    `;
+    this.$toolbar = this.root.querySelector('.code-toolbar');
+    this.$wrap = this.root.querySelector('.code-wrap');
+    this.$gutter = this.root.querySelector('.code-gutter');
+    this.$area = this.root.querySelector('.code-area');
+    this.$errors = this.root.querySelector('.code-errors');
+    this.$hintline = this.root.querySelector('.ed-hintline');
+  }
+
+  bind() {
+    this.$area.addEventListener('input', () => this.syncFromText());
+    // 行號欄要跟著 textarea 一起捲，不然行號會對不上
+    this.$area.addEventListener('scroll', () => {
+      this.$gutter.scrollTop = this.$area.scrollTop;
+    });
+    this.$toolbar.querySelectorAll('.code-langbtn').forEach((btn) => {
+      btn.addEventListener('click', () => this.setLang(btn.dataset.lang));
+    });
+  }
+
+  // ── 對外（與 Editor 相同）─────────────────────────
+  setLevel(def) {
+    this.limits = { ...DEFAULT_LIMITS, ...(def.limits ?? {}) };
+    this.allowed = def.allowed ?? [];
+    this.program = [];
+    this.executingPath = null;
+    this.writeText(this.program);
+    this.renderAll();
+    this.onChange(this.program);
+  }
+
+  getProgram() {
+    return this.program;
+  }
+
+  setProgram(program) {
+    this.program = program;
+    this.writeText(program);
+    this.renderAll();
+    this.onChange(this.program);
+  }
+
+  /** 載入參考解（示範用） */
+  loadProgram(program) {
+    this.setProgram(cloneProgram(program ?? []));
+  }
+
+  clearProgram() {
+    this.program = [];
+    this.executingPath = null;
+    this.writeText(this.program);
+    this.renderAll();
+    this.onChange(this.program);
+  }
+
+  setExecutingPath(path) {
+    this.executingPath = path ?? null;
+    this.renderGutter();
+  }
+
+  /** 關鍵字語言（中文／英文） */
+  setLang(lang) {
+    const next = lang === 'en' ? 'en' : 'zh';
+    if (next === this.lang) { this.renderLang(); return; }
+    this.lang = next;
+    // 切語言時用「上一次成功的程式」重寫文字：
+    // 舊文字在另一套詞表下幾乎整篇都是語法錯誤，留著只會讓孩子以為自己寫錯了。
+    this.writeText(this.program);
+    this.renderAll();
+    this.onLangChange(this.lang);
+  }
+
+  stats() {
+    return {
+      medalCost: medalCost(this.program),
+      totalBlocks: countAllBlocks(this.program),
+      problems: checkLimits(this.program, this.limits),
+    };
+  }
+
+  // ── 文字 ↔ 程式 ───────────────────────────────────
+  /** 由程式產生文字（setLevel / setProgram / 切語言都會走這裡） */
+  writeText(program) {
+    this.$area.value = toText(program, { lang: this.lang });
+    // 程式沒變、只是文字被重寫 → 只要重算 lineMap，不必發 onChange
+    // （注意：allowed 傳 null —— 既有程式不需要再被「關卡開放」擋一次）
+    const res = parseText(this.$area.value, { lang: this.lang });
+    this.lineMap = res.lineMap;
+    this.errors = [];
+  }
+
+  /** 孩子打字 → 解析（唯一的解析入口） */
+  syncFromText() {
+    const res = parseText(this.$area.value, { lang: this.lang, allowed: this.allowed });
+    this.errors = res.errors;
+    let changed = false;
+    if (res.errors.length === 0) {
+      this.lineMap = res.lineMap;
+      this.program = res.program;
+      changed = true;
+    }
+    // ★ 有錯誤 → program 與 lineMap 都留著上一次成功的，不清空
+    this.renderErrors();
+    this.renderGutter();
+    this.renderHintLine();
+    if (changed) this.onChange(this.program);
+  }
+
+  // ── 繪製 ──────────────────────────────────────────
+  renderAll() {
+    this.renderLang();
+    this.renderErrors();
+    this.renderGutter();
+    this.renderHintLine();
+  }
+
+  renderLang() {
+    this.$toolbar.querySelectorAll('.code-langbtn').forEach((btn) => {
+      const on = btn.dataset.lang === this.lang;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+    this.$area.setAttribute('lang', this.lang === 'en' ? 'en' : 'zh-Hant');
+    this.$area.classList.toggle('code-area-en', this.lang === 'en');
+  }
+
+  renderErrors() {
+    if (this.errors.length === 0) {
+      this.$errors.hidden = true;
+      this.$errors.innerHTML = '';
+      this.$area.classList.remove('code-bad');
+      return;
+    }
+    this.$errors.hidden = false;
+    this.$area.classList.add('code-bad');
+    this.$errors.innerHTML = this.errors
+      .map((e) => `<div class="code-err">第 ${e.line} 行：${codeEscape(e.msg)}</div>`)
+      .join('');
+  }
+
+  /** 行號欄：行數跟著 textarea 走；目前執行到的那一行前面加 ▶ */
+  renderGutter() {
+    const n = Math.max(1, this.$area.value.split('\n').length);
+    const cur = lineOfPath(this.lineMap, this.executingPath);
+    let html = '';
+    for (let i = 1; i <= n; i++) {
+      html += `<span class="code-ln${i === cur ? ' on' : ''}">${i}</span>`;
+    }
+    this.$gutter.innerHTML = html;
+    const el = this.$gutter.querySelector('.code-ln.on');
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+  }
+
+  renderHintLine() {
+    const problems = checkLimits(this.program, this.limits);
+    if (problems.length === 0) {
+      this.$hintline.textContent = '';
+      this.$hintline.className = 'ed-hintline';
+      return;
+    }
+    this.$hintline.textContent = problems[0].msg;
+    this.$hintline.className = 'ed-hintline ed-hintline-warn';
+  }
+}
+
+
 // ══════════ js/main.js ══════════
 /**
  * main.js — M3 組裝：引擎 + 等角渲染 + 程式編輯器
@@ -3352,17 +4442,163 @@ function refreshLevelOptions() {
 }
 refreshLevelOptions();
 
-// ── 編輯器 ─────────────────────────────────────────
-editor = new Editor(document.getElementById('editor'), {
-  onChange: () => {
-    interp.load(editor.getProgram());
-    interp.reset();
-    renderer.draw(world);
-    setStatus('', '');
-    updateStats();
-  },
-  onNotice: () => {},
-});
+// ── 編輯器（三種操作模式：初階 easy／中階 mid／高階 code）────────────
+/**
+ * 三種模式＝同一份程式模型（program.js）的三種視圖，不是三套程式。
+ * 切換模式＝換一個 editor 實作、把目前的 program 原樣交過去 →
+ * 程式不會流失，也不會有「兩種模式內容不同步」的 bug。
+ *
+ * 狀態存 localStorage（rp_mode_v1）：孩子下次打開還是上次用的模式。
+ * 網址加 ?mode=easy|mid|code → 老師鎖定（按鈕停用、顯示「老師鎖定」）。
+ *
+ * 為什麼預設是「中階」：它就是改版前的編輯器 ——
+ * 沒選過模式的舊使用者（與已經在用的班級）不會覺得畫面被換掉。
+ */
+const MODE_KEY = 'rp_mode_v1';
+const CODELANG_KEY = 'rp_codelang_v1';
+const MODE_IDS = ['easy', 'mid', 'code'];
+const MODE_LABEL = { easy: '初階', mid: '中階', code: '高階' };
+
+const elModebar = document.getElementById('modebar');
+const elCodeLangBar = document.getElementById('codelangbar');
+const elModeLock = document.getElementById('modelock');
+const elModeSwitch = document.getElementById('modeswitch');
+
+/** localStorage 讀寫一律包 try：無痕模式／file:// 有些情況連讀都會丟例外 */
+function readStored(key, fallback) {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : v;
+  } catch { return fallback; }
+}
+function writeStored(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* 寫不進去就算了，不能讓遊戲壞掉 */ }
+}
+
+function modeFromUrl() {
+  try {
+    const m = new URLSearchParams(location.search).get('mode');
+    return MODE_IDS.includes(m) ? m : null;
+  } catch { return null; }
+}
+
+const lockedMode = modeFromUrl();          // 老師鎖定（網址參數）→ 不讓孩子切
+const storedMode = readStored(MODE_KEY, '');
+let mode = lockedMode ?? (MODE_IDS.includes(storedMode) ? storedMode : 'mid');
+let codeLang = readStored(CODELANG_KEY, 'zh') === 'en' ? 'en' : 'zh';
+
+/** 編輯器異動時：把程式交給引擎重載（三種模式共用這一條路） */
+function onEditorChange() {
+  if (!interp || !world) return;   // 編輯器先建好、關卡還沒載完時不能碰引擎
+  interp.load(editor.getProgram());
+  interp.reset();
+  renderer.draw(world);
+  setStatus('', '');
+  hideModeSwitch();
+  updateStats();
+}
+
+/** 依目前模式建立對應的編輯器（同一個 #editor 容器，換內容而已） */
+function mountEditor() {
+  const root = document.getElementById('editor');
+  const hooks = { onChange: onEditorChange, onNotice: () => {} };
+  if (mode === 'code') {
+    editor = new CodeEditor(root, {
+      ...hooks,
+      lang: codeLang,
+      onLangChange: (l) => {
+        // 高階的關鍵字語言：記在 localStorage，下次打開維持同一套詞表
+        codeLang = l === 'en' ? 'en' : 'zh';
+        writeStored(CODELANG_KEY, codeLang);
+        refreshModeUI();
+      },
+    });
+  } else if (mode === 'easy') {
+    editor = new EasyEditor(root, hooks);
+  } else {
+    editor = new Editor(root, hooks);
+  }
+  refreshModeUI();
+}
+
+/** 模式切換器與關鍵字語言列的狀態（.on、disabled、老師鎖定提示） */
+function refreshModeUI() {
+  if (elModebar) {
+    elModebar.querySelectorAll('button[data-mode]').forEach((b) => {
+      const on = b.dataset.mode === mode;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+      b.disabled = !!lockedMode;
+    });
+  }
+  if (elModeLock) elModeLock.hidden = !lockedMode;
+  if (elCodeLangBar) {
+    // 關鍵字語言只有高階（文字）模式有意義 → 其他模式整列不出現
+    elCodeLangBar.hidden = mode !== 'code';
+    elCodeLangBar.querySelectorAll('button[data-lang]').forEach((b) => {
+      const on = b.dataset.lang === codeLang;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }
+}
+
+/**
+ * 換模式：先把目前的程式接住 → 換編輯器 → 原樣交回去。
+ * ⚠️ 順序不能反：setLevel 會把程式清空（那是「換關卡」的語意），
+ *    所以必須「先取程式、後 setLevel、再 setProgram」。
+ */
+function setMode(next) {
+  if (!MODE_IDS.includes(next) || next === mode) return;
+  if (lockedMode) { setStatus(`老師鎖定「${MODE_LABEL[mode]}」模式`, 's-bad'); return; }
+  const keep = cloneProgram(editor ? editor.getProgram() : []);
+  stopTimer();           // 換編輯器前先停執行：不然高亮會指到已經被換掉的 DOM
+  hideModeSwitch();
+  mode = next;
+  writeStored(MODE_KEY, next);
+  mountEditor();
+  if (level) {
+    editor.setLevel(level);
+    editor.setProgram(keep);
+    editor.setExecutingPath(null);
+  }
+  setStatus('', '');
+  updateStats();
+}
+
+/**
+ * 初階模式要執行「含巢狀重複」的程式時（例如從中階切過來、或載入了參考解），
+ * 給一顆可點的「切到中階模式」按鈕 —— 設計文件：不讓孩子卡在自己表達不了的結構。
+ */
+function offerMidMode() {
+  if (!elModeSwitch || lockedMode) return;   // 老師鎖定時切了也不算數，不如不給按鈕
+  elModeSwitch.hidden = false;
+  elModeSwitch.textContent = `⤴ 切到${MODE_LABEL.mid}模式`;
+  elModeSwitch.onclick = () => { hideModeSwitch(); setMode('mid'); };
+}
+
+function hideModeSwitch() {
+  if (elModeSwitch) elModeSwitch.hidden = true;
+}
+
+if (elModebar) {
+  elModebar.querySelectorAll('button[data-mode]').forEach((b) => {
+    b.addEventListener('click', () => setMode(b.dataset.mode));
+  });
+}
+if (elCodeLangBar) {
+  elCodeLangBar.querySelectorAll('button[data-lang]').forEach((b) => {
+    b.addEventListener('click', () => {
+      codeLang = b.dataset.lang === 'en' ? 'en' : 'zh';
+      writeStored(CODELANG_KEY, codeLang);
+      if (editor && editor.setLang) editor.setLang(codeLang);
+      refreshModeUI();
+    });
+  });
+}
+
+// ★ 一定要在第一次 loadLevel 之前建好 editor（loadLevel 會叫 editor.setLevel）
+mountEditor();
 
 // ── 載入關卡 ───────────────────────────────────────
 function stopTimer() {
@@ -3403,6 +4639,7 @@ function loadLevel(index) {
   elHint.innerHTML =
     (intro ? `<span class="hint-intro">${esc(intro)}</span>` : '') + esc(level.hint ?? '');
   editor.setLevel(level);
+  hideModeSwitch();          // 換關卡了：上一個關卡的「切到中階」提示不該留著
   interp.load(editor.getProgram());
 
   setStatus('', '');
@@ -3472,6 +4709,13 @@ function preflight() {
   const program = editor.getProgram();
   if (program.length === 0) {
     setStatus('先放幾個積木吧', 's-bad');
+    return null;
+  }
+  // ★ 初階的「重複」只有一層：程式裡已經有巢狀（例如從中階帶過來的、或載入了參考解）
+  //   → 直接請孩子切中階，並給一鍵切換（不讓他一直按執行然後看不懂為什麼沒動）
+  if (mode === 'easy' && easyNeedsMidMode(program)) {
+    setStatus('這一關要用中階模式：初階的「重複」只能放一層', 's-bad');
+    offerMidMode();
     return null;
   }
   const probs = checkLimits(program, level.limits);
@@ -3707,6 +4951,9 @@ document.addEventListener('keydown', (e) => {
     if (document.activeElement === document.body) { e.preventDefault(); gotoNextLevel(); return; }
   }
   if (e.target.tagName === 'SELECT') return;
+  // ★ 高階（文字）模式在 textarea 裡打字時，空白與 n／r／←→ 都是「文字」不是快捷鍵。
+  //   少了這一行，孩子打不出空白，而且一按 n 就會執行單步、按 r 就回起點。
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
   if (e.key === ' ') {
     e.preventDefault();
     if (timer !== null) { stopTimer(); setStatus('已停止', ''); }
@@ -3769,6 +5016,8 @@ window.__game = {
   get interp() { return interp; },
   get editor() { return editor; },
   get renderer() { return renderer; },
+  get mode() { return mode; },
+  setMode,
   fitCanvas,
   LEVELS, World, Interpreter,
   loadLevel,
