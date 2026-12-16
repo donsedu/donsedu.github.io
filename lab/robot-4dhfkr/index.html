@@ -478,7 +478,7 @@
   <script>
 /* 邏輯機器人 — 單檔建置版（自動產生，請勿直接編輯）
    來源：js/vendor/three-robot.min.js, js/world.js, js/engine.js, js/program.js, js/levels.js, js/render.js, js/concepts.js, js/analytics.js, js/robot-art.js, js/robot3d.js, js/progress.js, js/sound.js, js/editor.js, js/textprogram.js, js/editor-easy.js, js/editor-code.js, js/main.js
-   建置：2026-12-16T17:11:11.966Z
+   建置：2026-12-16T22:39:58.983Z
 */
 (function () {
 'use strict';
@@ -7034,6 +7034,8 @@ function shortestAngleDelta(from, to) {
 }
 
 const PITCH = Math.PI / 6;      // 等角俯角 30°（2:1 的 tileH/tileW）
+/** 相機俯角（正＝由上往下看）。匯出給測試守著 —— 負號會讓角色像躺在地上 */
+const ISO_PITCH = PITCH;
 // 模型原始高度約 126px（含天線）、格子寬 64px → 乘 0.88 之後約 1.7 格寬高，
 // 在平板上一眼就能看出朝向，又不會把後面的格子蓋掉。
 const MODEL_SCALE = 0.88;
@@ -7137,11 +7139,13 @@ function buildRobot(T) {
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...extra,
   });
 
-  cap(22.2, 42, 0, 0.02, plaque(C.plate), 1.12);         // 白臉板
-  cap(22.6, 12, -0.28, 0.10, plaque(C.pupil), 0.95);     // 左眼
-  cap(22.6, 12, 0.28, 0.10, plaque(C.pupil), 0.95);      // 右眼
-  cap(23.0, 2.4, -0.335, 0.17, plaque(0xffffff), 1);     // 反光小點（眼珠左上角）
-  cap(23.0, 2.4, 0.225, 0.17, plaque(0xffffff), 1);
+  // 半徑與水平拉伸都要「比頭小」：比頭寬 → 背面看會有一條白邊（臉板露到頭外輪廓外）
+  //   頭的水平半徑 = 22 × 1.05 = 23.1 → 臉板 21.7 × 1.05 = 22.8 剛好在裡面
+  cap(21.7, 42, 0, 0.02, plaque(C.plate), 1.05);         // 白臉板
+  cap(22.0, 12, -0.28, 0.10, plaque(C.pupil), 0.95);     // 左眼
+  cap(22.0, 12, 0.28, 0.10, plaque(C.pupil), 0.95);      // 右眼
+  cap(22.3, 2.4, -0.335, 0.17, plaque(0xffffff), 1);     // 反光小點（眼珠左上角）
+  cap(22.3, 2.4, 0.225, 0.17, plaque(0xffffff), 1);
 
   // ── 卡通描邊：每個網格再放一份「放大 6% + 只畫背面」的深棕殼
   //    （6% 在遊戲實際大小才看得出描邊；放大太多會蓋到臉上的零件）
@@ -7205,7 +7209,10 @@ class Robot3D {
 
     this.root = new T.Group();      // 螢幕位置 ＋ 縮放
     this.tilt = new T.Group();      // 等角俯角
-    this.tilt.rotation.x = -PITCH;
+    // ⚠️ 正號＝「相機由上往下看」（會看到角色的頭頂、+z 往螢幕下方）
+    //    負號＝相機由下往上看：臉會被推到頭的上半、整個角色像往後躺 → 使用者說「像躺在」
+    //    yawForFacing() 的公式與 tests/robot3d.test.js 都是照「正號」推的
+    this.tilt.rotation.x = PITCH;
     this.spin = new T.Group();      // ★ 轉向（繞模型自己的垂直軸）
     this.model = buildRobot(T);
     // ★ 模型的腳底在 y=0（buildRobot 就是照這個寫的）→ 不用再位移，
