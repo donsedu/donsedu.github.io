@@ -478,7 +478,7 @@
   <script>
 /* 邏輯機器人 — 單檔建置版（自動產生，請勿直接編輯）
    來源：js/vendor/three-robot.min.js, js/world.js, js/engine.js, js/program.js, js/levels.js, js/render.js, js/concepts.js, js/analytics.js, js/robot-art.js, js/robot3d.js, js/progress.js, js/sound.js, js/editor.js, js/textprogram.js, js/editor-easy.js, js/editor-code.js, js/main.js
-   建置：2026-12-16T22:39:58.983Z
+   建置：2026-12-17T00:58:34.392Z
 */
 (function () {
 'use strict';
@@ -7054,8 +7054,8 @@ const MODEL_SCALE = 0.88;
  * ⚠️ 臉上的零件（臉板／眼睛／肚子）都比身體表面再往外 1~3px，並開 polygonOffset：
  *    和身體球面「幾乎重合」會 z-fighting（頭上出現黑白亂點，看起來像貼圖壞掉）。
  */
-function buildRobot(T) {
-  const g = new T.Group();
+function buildRobotRig(T) {
+  const rig = new T.Group();
   const mat = (color, o = {}) => new T.MeshStandardMaterial({
     color, roughness: 0.58, metalness: 0.05, ...o,
   });
@@ -7073,56 +7073,81 @@ function buildRobot(T) {
     outline: 0x2c1a10,
   };
 
-  const put = (geo, material, x, y, z, rot, scale, noOutline) => {
+  /** 把零件加到某個群組（x/y/z 是「相對於那個群組的原點」） */
+  const add = (parent, geo, material, x, y, z, o = {}) => {
     const m = new T.Mesh(geo, material);
     m.position.set(x, y, z);
-    if (rot) m.rotation.set(rot[0] || 0, rot[1] || 0, rot[2] || 0);
-    if (scale) m.scale.set(scale[0], scale[1], scale[2]);
-    if (noOutline) m.userData.noOutline = true;
-    g.add(m);
+    if (o.rot) m.rotation.set(o.rot[0] || 0, o.rot[1] || 0, o.rot[2] || 0);
+    if (o.scale) m.scale.set(o.scale[0], o.scale[1], o.scale[2]);
+    if (o.noOutline) m.userData.noOutline = true;
+    parent.add(m);
     return m;
   };
 
-  // ── 鞋：膠囊躺平（沿 Z）→ 圓頭靴，最底端剛好在 y=0
-  const boot = new T.CapsuleGeometry(8, 3, 6, 16);
-  put(boot, mat(C.bodyDark), -10, 8, 3, [Math.PI / 2, 0, 0]);
-  put(boot, mat(C.bodyDark), 10, 8, 3, [Math.PI / 2, 0, 0]);
-
-  // ── 腿（整個被身體蓋住，只補「腳接上身體」的視覺；不畫描邊，否則描邊殼
-  //    會在身體上戳出深色缺口）
-  const leg = new T.CapsuleGeometry(6, 4, 6, 16);
-  put(leg, mat(C.bodyDark), -10, 17, 0, null, null, true);
-  put(leg, mat(C.bodyDark), 10, 17, 0, null, null, true);
+  // ★ 可動部位是「有轉軸的群組」（樞紐在肩／髖），不是散落的網格：
+  //   群組原點 = 關節，裡面的網格放在群組原點下方 → 轉群組就是擺手擺腿。
+  //   沒有這個就沒辦法做走路（只能整隻平移，看起來像溜冰）。
 
   // ── 身體（膠囊）＋ 肚子上的淺色塊 ＋ 背後的小背包（背面才不會一片空白）
-  put(new T.CapsuleGeometry(17, 16, 8, 24), mat(C.body), 0, 36, 0, null, [1, 1, 0.9]);
-  put(new T.SphereGeometry(10, 20, 14), decal(C.plate), 0, 34, 13, null, [0.86, 0.6, 0.42]);
-  put(new T.CapsuleGeometry(10, 8, 6, 16), mat(C.bodyDark), 0, 36, -15, null, [1, 1, 0.42]);
-
-  // ── 手臂：貼著身體往下垂（不要外張，外張會像翅膀）＋ 深橘手套
-  //    手要抬到腰上（y 33）；掉到腳邊（y<26）會被看成第三、第四隻腳
-  const arm = new T.CapsuleGeometry(6, 12, 6, 16);
-  put(arm, mat(C.body), -18, 46, 1, [0, 0, 0.12]);
-  put(arm, mat(C.body), 18, 46, 1, [0, 0, -0.12]);
-  put(new T.SphereGeometry(6.5, 16, 12), mat(C.bodyDark), -20, 33, 4);
-  put(new T.SphereGeometry(6.5, 16, 12), mat(C.bodyDark), 20, 33, 4);
+  const body = new T.Group();
+  body.position.set(0, 36, 0);
+  rig.add(body);
+  add(body, new T.CapsuleGeometry(17, 16, 8, 24), mat(C.body), 0, 0, 0, { scale: [1, 1, 0.9] });
+  add(body, new T.SphereGeometry(10, 20, 14), decal(C.plate), 0, -2, 13, { scale: [0.86, 0.6, 0.42] });
+  add(body, new T.CapsuleGeometry(10, 8, 6, 16), mat(C.bodyDark), 0, 0, -15, { scale: [1, 1, 0.42] });
 
   // ── 頭：大球（稍寬、稍扁）→ 頭比身體寬，幼教角色的可愛比例
   //    y 要壓低到 74（頭底 52、身體頂 61）→ 兩個球重疊 9px 才不會「頭頂在瓶子上」
-  put(new T.SphereGeometry(22, 30, 22), mat(C.body), 0, 74, 0, null, [1.05, 0.95, 0.98]);
+  const head = new T.Group();
+  head.position.set(0, 74, 0);
+  rig.add(head);
+  add(head, new T.SphereGeometry(22, 30, 22), mat(C.body), 0, 0, 0, { scale: [1.05, 0.95, 0.98] });
 
-  // ── 天線（細桿 ＋ 橘球）；桿子要插進頭裡（頭頂 94.9）
-  put(new T.CylinderGeometry(2, 2, 12, 12), mat(C.bodyDark), 0, 96, 0);
-  put(new T.SphereGeometry(6, 18, 14), mat(C.ball, { roughness: 0.35 }), 0, 103, 0);
+  // ── 天線（細桿 ＋ 橘球）：自己的群組 → 走路時球會晃（延遲一點才跟得上）
+  //    桿子要插進頭裡（頭頂 94.9）
+  const antenna = new T.Group();
+  antenna.position.set(0, 21, 0);                  // 頭頂 = 74 + 21 = 95
+  head.add(antenna);
+  add(antenna, new T.CylinderGeometry(2, 2, 12, 12), mat(C.bodyDark), 0, 1, 0);
+  add(antenna, new T.SphereGeometry(6, 18, 14), mat(C.ball, { roughness: 0.35 }), 0, 8, 0);
+
+  // ── 手臂：樞紐在肩（±18, 56），裡面是「往下垂的手臂 ＋ 深橘手套」
+  //    手要抬到腰上（原本 y 33）；掉到腳邊（y<26）會被看成第三、第四隻腳
+  const armGeo = new T.CapsuleGeometry(6, 12, 6, 16);
+  const handGeo = new T.SphereGeometry(6.5, 16, 12);
+  const armL = new T.Group();
+  armL.position.set(-18, 56, 1);
+  rig.add(armL);
+  add(armL, armGeo, mat(C.body), 0, -10, 0, { rot: [0, 0, 0.12] });
+  add(armL, handGeo, mat(C.bodyDark), -2, -23, 3);
+  const armR = new T.Group();
+  armR.position.set(18, 56, 1);
+  rig.add(armR);
+  add(armR, armGeo, mat(C.body), 0, -10, 0, { rot: [0, 0, -0.12] });
+  add(armR, handGeo, mat(C.bodyDark), 2, -23, 3);
+
+  // ── 腿 ＋ 鞋：樞紐在髖（±10, 24）。鞋底剛好在 y=0（8 - 8 = 0）
+  //    腿不畫描邊：描邊殼會在身體上戳出深色缺口
+  const legGeo = new T.CapsuleGeometry(6, 4, 6, 16);
+  const bootGeo = new T.CapsuleGeometry(8, 3, 6, 16);
+  const legL = new T.Group();
+  legL.position.set(-10, 24, 0);
+  rig.add(legL);
+  add(legL, legGeo, mat(C.bodyDark), 0, -7, 0, { noOutline: true });
+  add(legL, bootGeo, mat(C.bodyDark), 0, -16, 3, { rot: [Math.PI / 2, 0, 0] });
+  const legR = new T.Group();
+  legR.position.set(10, 24, 0);
+  rig.add(legR);
+  add(legR, legGeo, mat(C.bodyDark), 0, -7, 0, { noOutline: true });
+  add(legR, bootGeo, mat(C.bodyDark), 0, -16, 3, { rot: [Math.PI / 2, 0, 0] });
 
   // ── 臉：全部是「貼著頭球面的球面貼片」（SphereGeometry 的球帽）
   //    為什麼不用「壓扁的球／膠囊」當臉板：平面貼在球面上，邊緣一定浮起來 →
   //    側面看就像貼了一張浮空白紙（踩過）。球帽的半徑跟頭一樣是同心圓 →
   //    整片貼合、只有 1px 的偏移，任何角度看都服貼。
   const face = new T.Group();
-  face.position.set(0, 74, 0);
   face.scale.set(1.05, 0.95, 0.98);         // 跟頭同一個縮放 → 貼片也是橢球面
-  g.add(face);
+  head.add(face);
 
   /** deg = 球帽半角（愈大愈寬）；az/el = 在臉上的方位／仰角（弧度） */
   const cap = (radius, deg, az, el, material, stretchX) => {
@@ -7149,19 +7174,30 @@ function buildRobot(T) {
 
   // ── 卡通描邊：每個網格再放一份「放大 6% + 只畫背面」的深棕殼
   //    （6% 在遊戲實際大小才看得出描邊；放大太多會蓋到臉上的零件）
+  //    ⚠️ 現在零件散在子群組裡（手／腿／頭），所以要 traverse 全部，
+  //       而且描邊殼要加在「同一個父群組」才會跟著同一個關節轉。
   const outlineMat = new T.MeshBasicMaterial({ color: C.outline, side: T.BackSide });
-  for (const mesh of [...g.children]) {
-    if (!mesh.isMesh) continue;                       // 臉那個 Group 跳過
+  const meshes = [];
+  rig.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  for (const mesh of meshes) {
     // 貼片類（臉板／眼睛／肚子）本來就貼在表面，再套描邊殼會把臉蓋掉
     if (mesh.userData.noOutline || mesh.material.polygonOffset) continue;
     const o = new T.Mesh(mesh.geometry, outlineMat);
     o.position.copy(mesh.position);
     o.rotation.copy(mesh.rotation);
     o.scale.copy(mesh.scale).multiplyScalar(1.06);
-    g.add(o);
+    mesh.parent.add(o);
   }
 
-  return g;
+  return {
+    group: rig,
+    parts: { body, head, antenna, face, armL, armR, legL, legR },
+  };
+}
+
+/** 只要模型（遊戲本體用；要自己擺姿勢請用 buildRobotRig） */
+function buildRobot(T) {
+  return buildRobotRig(T).group;
 }
 
 class Robot3D {
