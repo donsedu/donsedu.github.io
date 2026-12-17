@@ -101,7 +101,7 @@
 <script>
 /* 角色實驗室 — 單檔建置版（自動產生，請勿直接編輯）
    來源：js/vendor/three-robot.min.js, js/robot3d.js, lab/character-lab.js
-   建置：2026-12-17T00:58:34.144Z
+   建置：2026-12-17T01:08:28.521Z
 */
 (function () {
 'use strict';
@@ -4390,6 +4390,22 @@ const ISO_PITCH = PITCH;
 // 模型原始高度約 126px（含天線）、格子寬 64px → 乘 0.88 之後約 1.7 格寬高，
 // 在平板上一眼就能看出朝向，又不會把後面的格子蓋掉。
 const MODEL_SCALE = 0.88;
+/** 跳躍高度（模型 px，跟 lab 的 JUMP.height 同一組手感）；實際螢幕高度再乘縮放與俯角 */
+const JUMP_HEIGHT = 46;
+
+/**
+ * 這一步要播哪個動作（純函式，有測試守著）。
+ * 走路／跳躍／點燈才播；轉向沒有額外動作（yaw 自己會轉）；撞牆（moved=false）不播 ——
+ * 否則會出現「明明沒動卻在走路」。
+ * ⚠️ dur 要小於 main.js 的 SPEED_MS（300ms），不然下一步已經到了、動畫還在播。
+ */
+function animForAction(action, moved = true) {
+  if (moved === false) return null;
+  if (action === 'jump') return { kind: 'jump', dur: 0.28 };
+  if (action === 'walk') return { kind: 'walk', dur: 0.24 };
+  if (action === 'light') return { kind: 'light', dur: 0.20 };
+  return null;
+}
 
 /**
  * 組一台 Q 版機器人（正面朝 +Z）—— 造型照 2D 角色圖 `03-robot-cute` 重畫：
@@ -4600,12 +4616,16 @@ class Robot3D {
     //    負號＝相機由下往上看：臉會被推到頭的上半、整個角色像往後躺 → 使用者說「像躺在」
     //    yawForFacing() 的公式與 tests/robot3d.test.js 都是照「正號」推的
     this.tilt.rotation.x = PITCH;
+    this.squash = new T.Group();    // ★ 壓扁／拉長（原點＝腳底，蹲下與落地用）
     this.spin = new T.Group();      // ★ 轉向（繞模型自己的垂直軸）
-    this.model = buildRobot(T);
+    const rig = buildRobotRig(T);
+    this.model = rig.group;
+    this.parts = rig.parts;         // {body, head, antenna, face, armL, armR, legL, legR}
     // ★ 模型的腳底在 y=0（buildRobot 就是照這個寫的）→ 不用再位移，
     //   root 原點＝腳底＝2D 算出來的落點。tilt 也繞這個點轉，才會像站在格子上。
     this.spin.add(this.model);
-    this.tilt.add(this.spin);
+    this.squash.add(this.spin);
+    this.tilt.add(this.squash);
     this.root.add(this.tilt);
     this.scene.add(this.root);
 
@@ -4616,6 +4636,12 @@ class Robot3D {
     this.width = 0;
     this.height = 0;
     this.visible = false;
+
+    // ── 動作（走路／跳躍／點燈）：動畫期間的位置插值與姿勢
+    this.pos = { x: 0, y: 0 };      // 這一步的落點（螢幕像素）
+    this.hasPos = false;            // 還沒有第一個落點 → 第一次 sync 不要播動畫
+    this.motion = null;             // {kind, t, dur, from:{x,y}, to:{x,y}}
+    this.unit = 1;                  // 模型 1px 換成螢幕幾 px（含縮放與俯角）
   }
 
   /** overlay 尺寸跟著棋盤的 CSS 尺寸走（每次 sync 都會檢查，變了才 resize） */
@@ -4652,8 +4678,10 @@ class Robot3D {
 
   /**
    * 同步機器人位置與面向。
-   * @param {{sx:number, sy:number, scale:number, facing:number, dpr?:number, snap?:boolean}} o
+   * @param {{sx:number, sy:number, scale:number, facing:number, dpr?:number,
+   *          snap?:boolean, anim?:{kind:'walk'|'jump'|'light', dur:number}}} o
    *        sx/sy 是「邏輯座標」（2D renderer 算出來的那個），乘上 scale 才是 CSS 像素
+   *        anim 是「這一步要做什麼動作」：有給才會播走路／跳躍／點燈，沒給就靜態站好
    */
   sync(o) {
     const bb = this.alignToBoard();
@@ -4661,40 +4689,129 @@ class Robot3D {
     // 相機 y 軸向上、2D 座標 y 軸向下 → 要翻轉
     const x = o.sx * o.scale;
     const y = this.height - o.sy * o.scale;
-    this.root.position.set(x, y, 0);
     this.root.scale.setScalar(o.scale * MODEL_SCALE);
+    // 模型 1px → 螢幕幾 px（俯角會把垂直的長度壓 cos(PITCH)）
+    this.unit = o.scale * MODEL_SCALE * Math.cos(PITCH);
+
+    // ★ 動作：位置真的變了 → 從舊落點走到新落點；位置沒變（點燈）→ 原地播姿勢
+    const kind = o.anim && o.anim.kind;
+    const dur = Math.max(0.06, (o.anim && o.anim.dur) || 0.24);
+    const moved = this.hasPos && (Math.abs(x - this.pos.x) > 0.5 || Math.abs(y - this.pos.y) > 0.5);
+    if (kind && !o.snap) {
+      if (moved) {
+        this.motion = { kind, t: 0, dur, from: { x: this.pos.x, y: this.pos.y }, to: { x, y } };
+      } else if (kind !== 'walk') {
+        this.motion = { kind, t: 0, dur, from: { x, y }, to: { x, y } };
+      } else {
+        this.motion = null;
+      }
+    } else {
+      this.motion = null;
+    }
+    this.pos = { x, y };
+    this.hasPos = true;
 
     this.targetYaw = yawForFacing(o.facing);
     if (o.snap) this.yaw = this.targetYaw;
     this.visible = true;
     this.draw();
-    // 還沒轉到位就繼續跑動畫
-    if (Math.abs(shortestAngleDelta(this.yaw, this.targetYaw)) > 0.002) this.animate();
+    // 還沒轉到位、或還有動作在播 → 繼續跑
+    if (this.motion || Math.abs(shortestAngleDelta(this.yaw, this.targetYaw)) > 0.002) this.animate();
   }
 
   animate() {
     if (this.raf) return;
+    if (typeof requestAnimationFrame !== 'function') return;   // Node／測試環境沒有 rAF
     this.lastT = typeof performance !== 'undefined' ? performance.now() : 0;
     const step = (now) => {
       this.raf = 0;
       const dt = Math.min(64, now - this.lastT) / 1000;   // 上限 64ms：分頁切回來不要一次跳一大堆
       this.lastT = now;
       const d = shortestAngleDelta(this.yaw, this.targetYaw);
-      if (Math.abs(d) < 0.002) {
-        this.yaw = this.targetYaw;
-        this.draw();
-        return;                                            // 到位就停，不白白燒電
+      if (Math.abs(d) < 0.002) this.yaw = this.targetYaw;
+      else this.yaw += d * Math.min(1, dt * 16);           // 約 60ms 轉完 90°
+
+      let busy = Math.abs(shortestAngleDelta(this.yaw, this.targetYaw)) > 0.002;
+      if (this.motion) {
+        this.motion.t = Math.min(1, this.motion.t + dt / this.motion.dur);
+        if (this.motion.t >= 1) this.motion = null;
+        busy = true;                                       // 這一格畫完就結束
       }
-      this.yaw += d * Math.min(1, dt * 16);                // 約 60ms 轉完 90°
       this.draw();
-      this.raf = requestAnimationFrame(step);
+      if (busy) this.raf = requestAnimationFrame(step);
+      else { this.draw(); }                                // 收尾：畫回靜態姿勢
     };
     this.raf = requestAnimationFrame(step);
   }
 
+  /**
+   * 擺姿勢（走路擺手擺腿／跳躍收腿／點燈小彈）。
+   * 姿勢是**程序動畫**：每一格依進度算角度，不是預錄的圖 —— 參數跟 lab 的
+   * character-lab.js 同一組數字，改手感兩邊一起改。
+   */
+  applyPose(kind, u) {
+    const P = this.parts;
+    P.head.rotation.set(0, 0, 0);
+    P.head.position.set(0, 74, 0);
+    P.antenna.rotation.set(0, 0, 0);
+    P.armL.rotation.set(0, 0, 0);
+    P.armR.rotation.set(0, 0, 0);
+    P.legL.rotation.set(0, 0, 0);
+    P.legR.rotation.set(0, 0, 0);
+    this.model.rotation.x = 0;
+    this.model.position.y = 0;
+    let sx = 1;
+    let sy = 1;
+
+    if (kind === 'walk') {
+      const ph = u * Math.PI * 2;
+      const s = Math.sin(ph);
+      P.legL.rotation.x = s * 0.85;
+      P.legR.rotation.x = -s * 0.85;
+      P.armL.rotation.x = -s * 0.55;
+      P.armR.rotation.x = s * 0.55;
+      this.model.position.y = Math.abs(Math.sin(ph)) * 2.6;
+      this.model.rotation.x = 0.10;                        // 前傾
+      P.head.rotation.x = -0.05 + Math.sin(ph * 2) * 0.03;  // 頭抬一點，不然前傾會埋頭
+      P.antenna.rotation.z = Math.sin(ph * 2) * 0.16;
+    } else if (kind === 'jump') {
+      const air = Math.sin(Math.PI * u);
+      P.legL.rotation.x = 0.85 * air;
+      P.legR.rotation.x = 0.72 * air;
+      P.armL.rotation.z = -0.95 * air;                     // 手往兩側張開
+      P.armR.rotation.z = 0.95 * air;
+      P.antenna.rotation.x = -0.22 * air;
+      this.model.rotation.x = 0.06 * air;
+    } else if (kind === 'light') {
+      const k = Math.sin(Math.PI * u);                     // 0→1→0 的小彈
+      sy = 1 - 0.10 * k;
+      sx = 1 + 0.05 * k;
+      P.antenna.rotation.z = Math.sin(Math.PI * u * 2) * 0.20;
+    }
+    this.squash.scale.set(sx, sy, sx);
+  }
+
+  /** 畫這一格：位置（有動作時插值）＋姿勢＋轉向 */
   draw() {
     if (!this.visible) return;
     this.spin.rotation.y = this.yaw;
+
+    let x = this.pos.x;
+    let y = this.pos.y;
+    let lift = 0;
+    let kind = null;
+    let u = 0;
+    if (this.motion) {
+      const m = this.motion;
+      kind = m.kind;
+      u = m.t;
+      x = m.from.x + (m.to.x - m.from.x) * u;
+      y = m.from.y + (m.to.y - m.from.y) * u;
+      // 跳躍：模型 px → 螢幕 px（乘上縮放與俯角，才會跟角色大小同比例）
+      if (kind === 'jump') lift = Math.sin(Math.PI * u) * JUMP_HEIGHT * this.unit;
+    }
+    this.root.position.set(x, y + lift, 0);
+    this.applyPose(kind, u);
     this.renderer.render(this.scene, this.camera);
   }
 
