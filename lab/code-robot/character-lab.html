@@ -134,7 +134,7 @@
 <script>
 /* 角色實驗室 — 單檔建置版（自動產生，請勿直接編輯）
    來源：js/vendor/three-robot.min.js, js/robot3d.js, lab/chick-v7-data.js, lab/chick-model.js, lab/lightbot-model.js, lab/character-lab.js
-   建置：2026-12-18T18:03:16.529Z
+   建置：2026-12-18T18:09:19.458Z
 */
 (function () {
 'use strict';
@@ -9908,8 +9908,6 @@ function poseChick() {
 
 // ── Lightbot 灰機器人的姿勢（以原型 lightbot_3d.html 的動畫值為母本；座標單位＝公尺）
 //    原型五種模式 idle／wave／look／jump／scattered → 這裡再接上實驗室的走路與蹲。
-const LBW = { leg: 0.55, arm: 0.22 };
-
 function poseLightbot() {
   const D = lbObj.spec.pos;
   // 每格先回 defaultPos（不然上一格的位移會累積）
@@ -9939,20 +9937,29 @@ function poseLightbot() {
     sy = 1 + 0.05 * air;
     sx = 1 - 0.03 * air;
   } else if (S.walking) {
+    // 走路＝照 Lightbot 原版（haan/Lightbot 的 walk：3 格 sprite 0,1,2,1,2… 的輕微搖擺＋線性平移）
+    //   → 沒有大擺腿；雙腳只是交替「抬一下、點地面」，身體彈、頭側搖、手小幅前後擺
     label = '走路';
     const ph = S.walkT * Math.PI * 2;
     const s = Math.sin(ph);
-    LP.legL.rotation.x = s * LBW.leg;
-    LP.legR.rotation.x = -s * LBW.leg;
-    LP.armL.position.z = D.armL[2] + s * LBW.arm;
-    LP.armR.position.z = D.armR[2] - s * LBW.arm;
-    LP.armL.position.y = D.armL[1] + Math.abs(s) * 0.05;
-    LP.armR.position.y = D.armR[1] + Math.abs(s) * 0.05;
-    LP.head.position.y = D.head[1] + Math.abs(s) * 0.05;
-    LP.torso.position.y = D.torso[1] + Math.abs(s) * 0.04;
-    LP.head.rotation.x = -0.06 + Math.sin(ph * 2) * 0.03;
+    const lift = 0.11;                                  // 抬腳高度（m）→ 約 3 px
+    LP.legL.position.y = D.legL[1] + Math.max(0, s) * lift;
+    LP.legR.position.y = D.legR[1] + Math.max(0, -s) * lift;
+    LP.legL.position.z = D.legL[2] + s * 0.06;
+    LP.legR.position.z = D.legR[2] - s * 0.06;
+    LP.legL.rotation.x = s * 0.10;                      // 只有很小的前傾，不是整個翻過去
+    LP.legR.rotation.x = -s * 0.10;
+    const bob = Math.abs(s) * 0.05;                     // 每步彈一下
+    LP.torso.position.y = D.torso[1] + bob;
+    LP.head.position.y = D.head[1] + bob * 1.05;
+    LP.head.rotation.z = s * 0.04;                      // 身體左右搖（原版 sprite 的 rocking）
+    LP.head.rotation.x = -0.05 + Math.sin(ph * 2) * 0.02;
+    LP.armL.position.y = D.armL[1] + bob * 0.9;
+    LP.armR.position.y = D.armR[1] + bob * 0.9;
+    LP.armL.position.z = D.armL[2] + s * 0.08;
+    LP.armR.position.z = D.armR[2] - s * 0.08;
     LP.antenna.rotation.z = Math.sin(ph * 2) * 0.16;
-    lightbot.rotation.x = 0.05;
+    lightbot.rotation.x = 0.04;
   } else if (LB.mode === 'wave') {
     label = '揮手';
     const bob = Math.sin(t * 3.0) * 0.04;
