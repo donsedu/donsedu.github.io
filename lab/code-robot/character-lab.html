@@ -134,7 +134,7 @@
 <script>
 /* 角色實驗室 — 單檔建置版（自動產生，請勿直接編輯）
    來源：js/vendor/three-robot.min.js, js/robot3d.js, lab/chick-v7-data.js, lab/chick-model.js, lab/lightbot-model.js, lab/character-lab.js
-   建置：2026-12-18T19:33:41.812Z
+   建置：2026-12-18T19:36:11.404Z
 */
 (function () {
 'use strict';
@@ -9211,7 +9211,8 @@ function buildLightbot(T) {
 
   // ── 材質（同原型 buildMaterials）
   const bodyStandardMat = new T.MeshStandardMaterial({ color: C.body, roughness: 0.28, metalness: 0.18 });
-  const bodyToonMat = new T.MeshToonMaterial({ color: C.body, gradientMap: makeToonGradientMap() });
+  // toon 模式下燈光會乘上 gradientMap，太亮會整隻變白；用暗一階的底色（#9AA2B2）讓成品接近型錄的淺灰 #C6CCD8
+  const bodyToonMat = new T.MeshToonMaterial({ color: 0x9aa2b2, gradientMap: makeToonGradientMap() });
   const darkMat = new T.MeshStandardMaterial({ color: C.dark, roughness: 0.55, metalness: 0.2 });
   const eyeMat = new T.MeshStandardMaterial({ color: C.eyeWhite, roughness: 0.15, metalness: 0.05 });
   const outlineMat = new T.MeshBasicMaterial({ color: C.dark, side: T.BackSide });
