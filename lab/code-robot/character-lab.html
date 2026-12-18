@@ -115,7 +115,7 @@
 <script>
 /* 角色實驗室 — 單檔建置版（自動產生，請勿直接編輯）
    來源：js/vendor/three-robot.min.js, js/robot3d.js, lab/chick-v7-data.js, lab/chick-model.js, lab/character-lab.js
-   建置：2026-12-18T00:36:42.336Z
+   建置：2026-12-18T00:43:33.910Z
 */
 (function () {
 'use strict';
@@ -4844,12 +4844,13 @@ class Robot3D {
 //
 // 小雞 3D 模型 v7（Sculta，2026-12-18）—— 13 個部件、10536 個頂點、19776 個三角形。
 // 座標系：glTF 慣例（Y 上、+Z 正面）、單位 cm；原點＝頭底中心（角色腳底 y=0）。
+// 對應規格：MODEL_SPEC.md v7.2（§2 材質原色、§3 部件 bbox 已逐件核對，最大差 0.0005 cm）
 
 const CHICK_V7 = {
   name: 'chick_v7',
   units: 'cm',
   size: [6.38, 6.24, 5.364],   // [X 寬, Y 高, Z 深]
-  materials: {"orange": {"color": "#E87526", "roughness": 0.42}, "cheek": {"color": "#EB4A4F", "roughness": 0.55}, "red": {"color": "#E83829", "roughness": 0.45}, "eye": {"color": "#4D2612", "roughness": 0.3}, "white": {"color": "#FFFFFF", "roughness": 0.2}, "face": {"color": "#FABF01", "roughness": 0.55}, "brown": {"color": "#4D2612", "roughness": 0.5}},
+  materials: {"orange": {"color": "#E97626", "roughness": 0.42}, "cheek": {"color": "#EA4B50", "roughness": 0.55}, "red": {"color": "#E83828", "roughness": 0.45}, "eye": {"color": "#4D2612", "roughness": 0.3}, "white": {"color": "#FFFFFF", "roughness": 0.2}, "face": {"color": "#FABF01", "roughness": 0.55}, "brown": {"color": "#4D2612", "roughness": 0.5}},
   parts: [
     { name: "beak", mat: "orange", v: 68, f: 92, posOff: 0, nrmOff: 816, idxOff: 1632, idxType: "u16" },
     { name: "chL", mat: "cheek", v: 1106, f: 2208, posOff: 2184, nrmOff: 15456, idxOff: 28728, idxType: "u16" },
