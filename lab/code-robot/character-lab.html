@@ -134,7 +134,7 @@
 <script>
 /* 角色實驗室 — 單檔建置版（自動產生，請勿直接編輯）
    來源：js/vendor/three-robot.min.js, js/robot3d.js, lab/chick-v7-data.js, lab/chick-model.js, lab/lightbot-model.js, lab/character-lab.js
-   建置：2026-12-18T18:31:09.845Z
+   建置：2026-12-18T19:11:52.831Z
 */
 (function () {
 'use strict';
@@ -9938,26 +9938,26 @@ function poseLightbot() {
     sx = 1 - 0.03 * air;
   } else if (S.walking) {
     // 走路＝照 Lightbot 官方（lightbot.com 的 Code Hour SWF，Ruffle 逐幀看過）
-    //   → 小「跳步」：起跳前壓身蓄力 → 兩腳一起離地小跳（前傾、天線後甩、身體拉長）→ 落地壓一下
-    //   兩腳不交替擺腿（官方兩腳是並排一起走的）
+    //   官方是「跨步走」不是跳：身體微微前傾、雙腳前後交錯（一腳前擺微抬、一腳在後），
+    //   手臂前後對擺、身體輕微起伏；腳不整隻離地、也沒有起跳前壓身
     label = '走路';
     const u = S.walkT;
-    const hop = Math.sin(Math.PI * u);                              // 0→1→0
-    const squashK = Math.max(0, 1 - u / 0.2) + Math.max(0, (u - 0.8) / 0.2);
-    lightbot.position.y = hop * 0.28 * lightbot.scale.x;            // 整隻跳起來（m→px）
-    sy *= 1 - 0.06 * squashK + 0.04 * hop;
-    sx *= 1 + 0.04 * squashK - 0.02 * hop;
-    LP.head.rotation.x = -0.06 * hop;
-    LP.armL.position.y = D.armL[1] + hop * 0.10;
-    LP.armR.position.y = D.armR[1] + hop * 0.10;
-    LP.armL.position.z = D.armL[2] + hop * 0.05;
-    LP.armR.position.z = D.armR[2] + hop * 0.05;
-    LP.legL.position.y = D.legL[1] + hop * 0.06;
-    LP.legR.position.y = D.legR[1] + hop * 0.06;
-    LP.legL.rotation.x = hop * 0.22;
-    LP.legR.rotation.x = hop * 0.22;
-    LP.antenna.rotation.x = -0.30 * hop;
-    lightbot.rotation.x = 0.10 * hop;
+    const s = Math.sin(Math.PI * 2 * u);          // 一步＝一個完整跨步週期（左前→右前）
+    const s2 = Math.abs(s);
+    lightbot.position.y = (0.012 + 0.035 * s2) * lightbot.scale.x;  // 只有很輕的起伏（m→px）
+    lightbot.rotation.x = 0.03 + 0.08 * s2;                         // 微微前傾，跨步中段最傾
+    LP.head.rotation.x = -0.04 - 0.04 * s2;                         // 頭回正，視線朝前
+    LP.legL.position.z = D.legL[2] + s * 0.22;                      // 兩腳前後交錯
+    LP.legR.position.z = D.legR[2] - s * 0.22;
+    LP.legL.position.y = D.legL[1] + Math.max(0, s) * 0.06;         // 前擺的那隻腳只微微離地
+    LP.legR.position.y = D.legR[1] + Math.max(0, -s) * 0.06;
+    LP.legL.rotation.x = s * 0.10;
+    LP.legR.rotation.x = -s * 0.10;
+    LP.armL.position.z = D.armL[2] - s * 0.14;                      // 手與腳反向擺
+    LP.armR.position.z = D.armR[2] + s * 0.14;
+    LP.armL.position.y = D.armL[1] + 0.03 + 0.04 * s2;
+    LP.armR.position.y = D.armR[1] + 0.03 + 0.04 * s2;
+    LP.antenna.rotation.x = -0.12 * s2;
   } else if (LB.mode === 'wave') {
     label = '揮手';
     const bob = Math.sin(t * 3.0) * 0.04;
