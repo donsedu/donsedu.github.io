@@ -134,7 +134,7 @@
 <script>
 /* 角色實驗室 — 單檔建置版（自動產生，請勿直接編輯）
    來源：js/vendor/three-robot.min.js, js/robot3d.js, lab/chick-v7-data.js, lab/chick-model.js, lab/lightbot-model.js, lab/character-lab.js
-   建置：2026-12-18T19:11:52.831Z
+   建置：2026-12-18T19:33:41.812Z
 */
 (function () {
 'use strict';
@@ -9155,14 +9155,15 @@ const LIGHTBOT_SPEC = {
     bulbOn: 0xFFF066,
     bulbOff: 0xDDE2EA,
   },
-  // 原型 defaultPos（公尺）
+  // defaultPos（公尺）—— 依 2026-12-19 LIGHTBOT 3D MODELING REFERENCE SHEET 校正
+  //   （頭半徑 R=0.75 當尺：頭心 2.97R、軀幹 1.75R／0.43R、手 ±0.97R@1.18R、腳 ±0.54R／高 0.67R）
   pos: {
-    head: [0, 2.38, 0],
-    torso: [0, 1.18, 0],
-    armL: [-0.82, 1.18, 0.05],
-    armR: [0.82, 1.18, 0.05],
-    legL: [-0.36, 0, 0.04],
-    legR: [0.36, 0, 0.04],
+    head: [0, 2.23, 0],
+    torso: [0, 1.31, 0],
+    armL: [-0.73, 0.885, 0.05],
+    armR: [0.73, 0.885, 0.05],
+    legL: [-0.405, 0, 0.09],
+    legR: [0.405, 0, 0.09],
     antenna: [0, 0.70, 0],   // 相對頭心（天線桿底）
   },
   // 原型 scatteredTransform（「散落拆解」那一格；glb 原檔的六組 transform 就是這組）
@@ -9174,7 +9175,7 @@ const LIGHTBOT_SPEC = {
     legL: { pos: [-0.22, 0, 0.88], rot: [0, 0.7, 0] },
     legR: { pos: [0.82, 0, -0.68], rot: [0, -1.1, 0] },
   },
-  size: [2.08, 3.91, 1.50],   // [X 寬, Y 高, Z 深] 公尺
+  size: [1.89, 3.69, 1.50],   // [X 寬, Y 高, Z 深] 公尺（依型錄校正；天線球頂 3.69、手最寬 1.89）
 };
 
 function buildLightbot(T) {
@@ -9249,11 +9250,12 @@ function buildLightbot(T) {
 
   const eyeFrameGeo = new T.SphereGeometry(0.225, 32, 32);
   const eyeWhiteGeo = new T.SphereGeometry(0.185, 32, 32);
-  [-0.27, 0.27].forEach((x, idx) => {
+  const lashGeo = new T.TorusGeometry(0.262, 0.03, 6, 10, 0.8);   // 眼尾上方的小眼睫毛（型錄特徵）
+  [-0.36, 0.36].forEach((x, idx) => {
     const eye = new T.Group();
     eye.name = idx === 0 ? 'Left_Eye' : 'Right_Eye';
-    eye.position.set(x, -0.02, 0.65);
-    eye.rotation.y = x * 0.48;
+    eye.position.set(x, -0.045, Math.sqrt(0.75 * 0.75 - x * x - 0.045 * 0.045));
+    eye.rotation.y = Math.asin(x / 0.75);            // 貼著頭球表面的法線方向
     const frame = new T.Mesh(eyeFrameGeo, darkMat);
     frame.scale.set(1.0, 1.08, 0.35);
     eye.add(frame);
@@ -9261,6 +9263,10 @@ function buildLightbot(T) {
     ball.scale.set(1.0, 1.08, 0.42);
     ball.position.z = 0.02;
     eye.add(ball);
+    const lash = new T.Mesh(lashGeo, darkMat);
+    lash.rotation.z = idx === 0 ? 2.05 : (Math.PI - 2.05 - 0.8);   // 右眼左右鏡射（同一段弧翻到右上方）
+    lash.position.z = 0.02;
+    eye.add(lash);
     head.add(eye);
   });
 
@@ -9270,23 +9276,19 @@ function buildLightbot(T) {
   antenna.position.set(...LIGHTBOT_SPEC.pos.antenna);
   head.add(antenna);
 
-  const stem = new T.Mesh(new T.CylinderGeometry(0.032, 0.036, 0.56, 20), darkMat);
-  stem.position.set(0, 0.28, 0);
+  const stem = new T.Mesh(new T.CylinderGeometry(0.032, 0.036, 0.40, 20), darkMat);
+  stem.position.set(0, 0.20, 0);
   antenna.add(stem);
 
-  const baseRing = new T.Mesh(new T.CylinderGeometry(0.075, 0.09, 0.06, 20), darkMat);
-  baseRing.position.set(0, 0.04, 0);
-  antenna.add(baseRing);
-
-  const bulbGeo = new T.SphereGeometry(0.21, 32, 32);
+  const bulbGeo = new T.SphereGeometry(0.195, 32, 32);
   const bulb = new T.Mesh(bulbGeo, bulbMat);
   bulb.name = 'Antenna_Bulb';
-  bulb.position.set(0, 0.62, 0);
+  bulb.position.set(0, 0.565, 0);
   addOutline(bulb, bulbGeo, 1.12);
   antenna.add(bulb);
 
   const bulbLight = new T.PointLight(C.bulbOn, 1.4, 4.5);
-  bulbLight.position.set(0, 0.65, 0);
+  bulbLight.position.set(0, 0.565, 0);
   antenna.add(bulbLight);
 
   const glowMap = makeGlowTexture();
@@ -9295,7 +9297,7 @@ function buildLightbot(T) {
     const sm = new T.SpriteMaterial({ map: glowMap, transparent: true, depthWrite: false });
     glowSprite = new T.Sprite(sm);
     glowSprite.scale.set(1.15, 1.15, 1);
-    glowSprite.position.set(0, 0.62, 0);
+    glowSprite.position.set(0, 0.565, 0);
     glowSprite.userData.isOutline = true;
     antenna.add(glowSprite);
   }
@@ -9306,33 +9308,34 @@ function buildLightbot(T) {
   torso.position.set(...LIGHTBOT_SPEC.pos.torso);
   group.add(torso);
 
-  const torsoGeo = new T.SphereGeometry(0.36, 36, 36);
+  const torsoGeo = new T.SphereGeometry(0.3225, 36, 36);
   const torsoMesh = new T.Mesh(torsoGeo, bodyStandardMat);
   torsoMesh.name = 'Torso';
-  torsoMesh.scale.set(1.0, 1.08, 0.94);
+  torsoMesh.scale.set(1.0, 1.0, 0.98);
   addOutline(torsoMesh, torsoGeo, 1.09);
   bodyMeshes.push(torsoMesh);
   torso.add(torsoMesh);
 
-  const neck = new T.Mesh(new T.CylinderGeometry(0.11, 0.14, 0.22, 24), darkMat);
-  neck.position.set(0, 0.42, 0);
-  torso.add(neck);
-
-  const waist = new T.Mesh(new T.CylinderGeometry(0.14, 0.12, 0.18, 24), darkMat);
-  waist.position.set(0, -0.38, 0);
+  // 腰（深色短圓柱）：型錄上在軀幹底、寬 0.31、高 0.13
+  const waist = new T.Mesh(new T.CylinderGeometry(0.15, 0.145, 0.13, 24), darkMat);
+  waist.position.set(0, -0.385, 0);
   torso.add(waist);
 
-  const pelvisGeo = new T.SphereGeometry(0.22, 28, 28, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55);
+  // 骨盆（碗狀半球）：頂 0.885、底 0.555、半寬 0.283
+  const pelvisGeo = new T.SphereGeometry(0.283, 28, 28, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55);
   const pelvis = new T.Mesh(pelvisGeo, bodyStandardMat);
-  pelvis.position.set(0, -0.38, 0);
+  pelvis.position.set(0, -0.47, 0);
   addOutline(pelvis, pelvisGeo, 1.12);
   bodyMeshes.push(pelvis);
   torso.add(pelvis);
 
-  const shoulderGeo = new T.SphereGeometry(0.12, 20, 20);
-  [-0.36, 0.36].forEach((x) => {
-    const s = new T.Mesh(shoulderGeo, darkMat);
-    s.position.set(x, 0.14, 0);
+  // 肩膀小圓球：型錄上是跟身體同色的（不是深色），貼在軀幹兩側
+  const shoulderGeo = new T.SphereGeometry(0.135, 24, 24);
+  [-0.4125, 0.4125].forEach((x) => {
+    const s = new T.Mesh(shoulderGeo, bodyStandardMat);
+    s.position.set(x, 0.02, 0);
+    addOutline(s, shoulderGeo, 1.09);
+    bodyMeshes.push(s);
     torso.add(s);
   });
 
@@ -9356,15 +9359,15 @@ function buildLightbot(T) {
   function makeFoot(name) {
     const foot = new T.Group();
     foot.name = name;
-    const domeGeo = new T.SphereGeometry(0.29, 32, 24, 0, Math.PI * 2, 0, Math.PI / 2);
+    const domeGeo = new T.SphereGeometry(0.502, 32, 24, 0, Math.PI * 2, 0, Math.PI / 2);
     const dome = new T.Mesh(domeGeo, bodyStandardMat);
-    dome.scale.set(0.95, 1.0, 1.25);
+    dome.scale.set(0.665, 1.0, 0.79);            // 半寬 0.334、高 0.502、半深 0.397（型錄 0.90R × 0.67R × 1.05R）
     addOutline(dome, domeGeo, 1.09);
     bodyMeshes.push(dome);
     foot.add(dome);
-    const cap = new T.Mesh(new T.CircleGeometry(0.29, 32), darkMat);
+    const cap = new T.Mesh(new T.CircleGeometry(0.502, 32), darkMat);
     cap.rotation.x = Math.PI / 2;
-    cap.scale.set(0.95, 1.25, 1.0);
+    cap.scale.set(0.665, 0.79, 1.0);
     cap.position.y = 0.002;
     foot.add(cap);
     return foot;
@@ -9965,7 +9968,7 @@ function poseLightbot() {
     LP.head.rotation.set(0, 0.12, -0.09);
     LP.torso.position.y = D.torso[1] + bob * 0.6;
     LP.torso.rotation.y = 0.08;
-    LP.armR.position.set(0.88 + Math.sin(t * 9.0) * 0.18, 2.02 + Math.cos(t * 9.0) * 0.08, 0.25);
+    LP.armR.position.set(0.88 + Math.sin(t * 9.0) * 0.18, D.head[1] - 0.36 + Math.cos(t * 9.0) * 0.08, 0.25);
     LP.armL.position.y = D.armL[1] + bob;
   } else if (LB.mode === 'look') {
     label = '左右看';
