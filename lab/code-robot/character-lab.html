@@ -115,7 +115,7 @@
 <script>
 /* 角色實驗室 — 單檔建置版（自動產生，請勿直接編輯）
    來源：js/vendor/three-robot.min.js, js/robot3d.js, lab/chick-v7-data.js, lab/chick-model.js, lab/character-lab.js
-   建置：2026-12-18T00:23:48.140Z
+   建置：2026-12-18T00:36:42.336Z
 */
 (function () {
 'use strict';
@@ -9018,9 +9018,6 @@ const CHICK_V7 = {
  *   ⚠️ 這隻沒有腳也沒有頭／身體分界（頭就是身體）→ 走路是「左右搖擺＋上下彈」的企鵝走法。
  */
 
-/** 1 cm（模型單位）→ 幾 px（實驗室模型空間）。v7 高 6.24 cm → 約 90 px，跟機器人（~96 px）同高 */
-const CHICK_MODEL_SCALE = 14.5;
-
 /** 翅膀樞紐（翅根）與雞冠樞紐 —— 取自 MODEL_SPEC 的 bbox（cm，glTF 軸） */
 const PIVOT = {
   comb: [0, 4.60, -0.05],        // 雞冠基部（頭頂那條弧線）
@@ -9217,7 +9214,10 @@ squash.add(rig);
 const chickObj = buildChick(T);
 const chick = chickObj.group;
 const CP = chickObj.parts;
-chick.scale.setScalar(CHICK_MODEL_SCALE);
+// 以地板格子為尺：小雞的寬度 = 格寬（TILE px，菱形橫向對角線）的 92%
+//  v7 模型 X 寬 6.38 cm → scale = 0.92 × 64 / 6.38 ≈ 9.2 → 約 59 px 寬、57 px 高（機器人約 96 高）
+const CHICK_WIDTH_OF_TILE = 0.92;
+chick.scale.setScalar(CHICK_WIDTH_OF_TILE * TILE / chickObj.size[0]);
 chick.visible = false;
 squash.add(chick);
 
@@ -9483,8 +9483,10 @@ function poseRobot() {
 
 // ── 小雞的姿勢（頭＝身體，沒有手腳）→ 走的動作是「企鵝搖擺」：
 //    左右滾（roll）＋上下彈＋翅膀拍；跳躍是張翅、蹲下是壓扁
-//    ⚠️ 這裡的位移量是 cm（模型單位），乘上 CHICK_MODEL_SCALE 才是 px
+//    ⚠️ 這裡的位移量是 cm（模型單位），乘上 chick.scale（≈ 一格寬的 0.92）才是 px
 const CWALK = { roll: 0.20, bob: 0.16, flap: 0.55, lean: 0.10 };
+// 接觸陰影半徑倍率（shadow 幾何半徑 15 → 直徑 30；小雞身體寬約 52 px → 約 1.7 倍）
+const CHICK_SHADOW_K = 1.6;
 
 function poseChick() {
   CP.body.rotation.set(0, 0, 0);
@@ -9563,8 +9565,9 @@ function pose() {
 
   // 影子跟著地面位置，跳起來時變小變淡（兩個角色共用同一顆影子）
   const airK = S.jumpY / JUMP.height;
+  const sk = (char === 'chick') ? CHICK_SHADOW_K : 1;     // 小雞的腳印比機器人大一圈
   shadow.position.set(S.px, 0.15, S.pz);
-  shadow.scale.set(1 - 0.22 * airK, 0.05, 1 - 0.22 * airK);
+  shadow.scale.set(sk * (1 - 0.22 * airK), 0.05, sk * (1 - 0.22 * airK));
   shadow.material.opacity = 0.34 * (1 - 0.45 * airK);
 
   return label;
